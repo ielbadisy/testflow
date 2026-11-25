@@ -951,14 +951,7 @@ samplesizebioequivalence <- function(
   # for balanced designs (see package tests); a prior version of this
   # function used stats::pnorm()/qnorm() (a normal approximation treating
   # sigma as known), which under-sized studies by up to ~20% at small n.
-  tost_power <- function(n) {
-    se <- se_fn(n)
-    df <- df_fn(n)
-    tcrit <- stats::qt(1 - alpha, df)
-    delta_u <- (theta0 - theta_u) / se
-    delta_l <- (theta0 - theta_l) / se
-    stats::pt(-tcrit, df, ncp = delta_u) - stats::pt(tcrit, df, ncp = delta_l)
-  }
+  tost_power <- function(n) tostpower(se_fn(n), df_fn(n), theta0 - theta_l, theta_u - theta0, alpha, exact = FALSE)
 
   if (identical(method, "iterative_tost")) {
     n_raw <- stats::uniroot(function(n) tost_power(n) - power, c(4, 1e6), extendInt = "upX")$root
@@ -1030,6 +1023,88 @@ samplesizebioequivalence <- function(
     )
   }
 }
+
+#' Power of average bioequivalence (TOST)
+#'
+#' @description
+#' `powerbioequivalence()` gives the power of the two one-sided tests
+#' (TOST) procedure for average bioequivalence at a given total sample size,
+#' for a 2x2 crossover or a parallel design. It is the power function behind
+#' [samplesizebioequivalence()].
+#'
+#' @param n Total sample size (both sequences of the crossover, or both arms
+#'   of the parallel design). Vectorised, as are `gmr`, `cv_within` and
+#'   `cv_between` (recycled).
+#' @inheritParams samplesizebioequivalence
+#' @param allocation Allocation ratio `n_B / n_A` for `design = "parallel"`;
+#'   arm A gets `ceiling(n / (1 + allocation))`.
+#' @param method `exact` (Owen's Q, the exact TOST power) or `nct` (the
+#'   noncentral-t approximation of Phillips 1990, used by
+#'   [samplesizebioequivalence()] in its search).
+#' @return A numeric vector of powers.
+#' @details
+#' On the log scale, with \eqn{\theta_0=\log(GMR)}, limits \eqn{\theta_L},
+#' \eqn{\theta_U}, standard error \eqn{SE} of the estimated log ratio and
+#' \eqn{df} residual degrees of freedom, bioequivalence is concluded when the
+#' \eqn{1-2\alpha} confidence interval \eqn{\hat\theta \pm t_{1-\alpha,df}
+#' \widehat{SE}} lies inside \eqn{(\theta_L,\theta_U)}. Writing
+#' \eqn{s=\widehat{SE}/SE}, with \eqn{df\,s^2\sim\chi^2_{df}} independent of
+#' \eqn{\hat\theta}, the exact power is
+#' \deqn{\int_0^{s^*}\left[\Phi\left(\frac{\theta_U-\theta_0}{SE}-t s\right)
+#' - \Phi\left(\frac{\theta_L-\theta_0}{SE}+t s\right)\right]dF(s),\quad
+#' s^*=\frac{\theta_U-\theta_L}{2tSE},}
+#' which is the difference of Owen's Q functions used by `PowerTOST`
+#' (Owen 1965); it is computed by numerical integration over the
+#' \eqn{\chi^2_{df}} probability scale. `nct` uses
+#' \eqn{T_{df,\delta_U}(-t)-T_{df,\delta_L}(t)} (truncated at 0), which
+#' ignores the correlation of the two tests and is close to exact unless
+#' the power is low.
+#'
+#' Crossover: \eqn{SE=\sigma_w\sqrt{(1/n_1+1/n_2)/2}} with sequence sizes
+#' \eqn{n_1=\lceil n/2\rceil}, \eqn{n_2=\lfloor n/2\rfloor}; parallel:
+#' \eqn{SE=\sigma_b\sqrt{1/n_A+1/n_B}}; \eqn{df=n-2} in both, and
+#' \eqn{\sigma=\sqrt{\log(1+CV^2)}}. Both methods agree with
+#' `PowerTOST::power.TOST()` (methods `"exact"` and `"nct"`) to 1e-8 in the
+#' package tests.
+#' @references
+#' Owen DB. A special case of a bivariate non-central t-distribution.
+#' *Biometrika*. 1965;52(3/4):437-446.
+#'
+#' Phillips KF. Power of the two one-sided tests procedure in
+#' bioequivalence. *Journal of Pharmacokinetics and Biopharmaceutics*.
+#' 1990;18(2):137-144.
+#' @examples
+#' powerbioequivalence(n = c(24, 36, 48), gmr = 0.95, cv_within = 0.3)
+#' powerbioequivalence(n = 100, design = "parallel", gmr = 0.95, cv_between = 0.4)
+#' @export
+powerbioequivalence <- function(n, design = c("crossover", "parallel"), gmr = 1, cv_within = NULL,
+                                cv_between = NULL, lower = 0.80, upper = 1.25, alpha = 0.05, allocation = 1,
+                                method = c("exact", "nct")) {
+  design <- match.arg(design); exact <- match.arg(method) == "exact"
+  cross <- design == "crossover"; cv <- if (cross) cv_within else cv_between
+  if (!length(cv) || any(cv <= 0)) stop("`", if (cross) "cv_within" else "cv_between", "` must be positive.", call. = FALSE)
+  if (upper <= lower) stop("`upper` must exceed `lower`.", call. = FALSE)
+  if (any(n < 3)) stop("`n` must be at least 3 (df = n - 2).", call. = FALSE)
+  mapply(function(n, gmr, cv) {
+    n1 <- ceiling(n / (if (cross) 2 else 1 + allocation) - 1e-9); n2 <- n - n1
+    se <- sqrt(log(1 + cv^2) * (1 / n1 + 1 / n2) / (if (cross) 2 else 1))
+    tostpower(se, n - 2, log(gmr / lower), log(upper / gmr), alpha, exact)
+  }, n, gmr, cv, USE.NAMES = FALSE)
+}
+
+# TOST power given the true SE of the log ratio, its df and the distances dl = theta0 - thetaL, du = thetaU - theta0.
+# exact: Owen's Q as an integral over s = SE_hat / SE (chi density), in pieces cut at chi quantiles so the
+# adaptive rule sees the peak of the density whatever the df.
+tostpower <- function(se, df, dl, du, alpha, exact = TRUE) {
+  tc <- stats::qt(1 - alpha, df)
+  if (!exact) return(max(0, stats::pt(-tc, df, ncp = -du / se) - stats::pt(tc, df, ncp = dl / se)))
+  sm <- (dl + du) / (2 * tc * se)
+  f <- function(s) pmax(0, stats::pnorm(du / se - tc * s) - stats::pnorm(tc * s - dl / se)) *
+    2 * df * s * stats::dchisq(df * s^2, df)
+  br <- unique(c(pmin(sqrt(stats::qchisq(TOSTCUT, df) / df), sm), sm))
+  sum(vapply(seq_len(length(br) - 1), function(i) stats::integrate(f, br[i], br[i + 1], rel.tol = 1e-10)$value, 0))
+}
+TOSTCUT <- c(0, 1e-8, 0.01, 0.2, 0.5, 0.8, 0.99, 1 - 1e-8)
 
 #' Sample size for ordinal endpoints
 #'

@@ -1,3 +1,9 @@
+# testflow 1.1.14
+
+* New `powerbioequivalence()`: power of the two one-sided tests (TOST) for average bioequivalence at a given total n, for a 2x2 crossover or a parallel design (with `allocation`). `method = "exact"` (default) integrates Owen's Q; `method = "nct"` is the noncentral-t approximation that `samplesizebioequivalence()` uses in its search. Both agree with `PowerTOST::power.TOST()` to 1e-8 over a grid of CV, GMR, n, alpha and limits.
+* New `samplesizesequential()`: group sequential design with `k` looks (equal or given information fractions), two- or one-sided, with classical O'Brien-Fleming or Pocock bounds or Lan-DeMets spending (`"ldobf"`, `"ldpocock"`), and an optional non-binding futility bound from Hwang-Shih-DeCani beta spending (`futility = gamma`). Boundaries come from the Armitage-McPherson-Rowe recursive integration, implemented in the package. It returns z boundaries, nominal p-values, cumulative alpha and beta spent, the inflation factor, and, with `n_fixed` (a number or a `samplesize*()` result), the maximum and expected sample sizes under H0 and H1. New `print()` and `plot()` methods. Bounds and inflation factors agree with `gsDesign::gsDesign()` to 1e-6 for K = 2-5; the type I error is checked by simulation.
+* `samplesizebioequivalence()` now computes its TOST power through the same internal helper as `powerbioequivalence()`; results are unchanged.
+
 # testflow 1.1.13
 
 * `testgroups()` gains `posthoc = "conover"` (Conover-Iman test on pooled ranks, t with N - k df, any `p.adjust.method`) and `posthoc = "dscf"` (Dwass-Steel-Critchlow-Fligner test, pairwise re-ranking, studentized-range p, Hodges-Lehmann shift as estimate). Both correct for ties. Formulas in `?testgroups`.

@@ -1,6 +1,6 @@
 Package: testflow
 Title: A Workflow for Statistical Testing and Interpretation
-Version: 1.1.13
+Version: 1.1.14
 Authors@R: c(
     person(
       given = "Imad",
@@ -47,6 +47,7 @@ Suggests:
     effectsize,
     patchwork,
     PowerTOST,
+    gsDesign,
     irr,
     binom,
     pROC,
