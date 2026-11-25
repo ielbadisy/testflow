@@ -32,6 +32,44 @@ test_that("samplesizesequential() matches gsDesign with HSD non-binding futility
   }
 })
 
+test_that("samplesizesequential() matches gsDesign with HSD binding futility (test.type = 3)", {
+  skip_if_not_installed("gsDesign")
+  sf <- list(ldobf = gsDesign::sfLDOF, ldpocock = gsDesign::sfLDPocock)
+  g <- expand.grid(k = 2:5, boundary = names(sf), stringsAsFactors = FALSE)
+  g$alpha <- c(0.025, 0.05); g$beta <- rep(c(0.1, 0.2), each = 2); g$gam <- c(-4, -2, 0, 1, 1, 0, -2, -4)
+  for (i in seq_len(nrow(g))) with(g[i, ], {
+    # gsDesign's default tol (1e-6) leaves errors near 5e-5; tighten it where it converges.
+    for (tl in c(1e-8, 1e-7)) if (!inherits(r <- try(gsDesign::gsDesign(k = k, test.type = 3, alpha = alpha,
+      beta = beta, sfu = sf[[boundary]], sfl = gsDesign::sfHSD, sflpar = gam, tol = tl, r = 40), silent = TRUE),
+      "try-error")) break
+    x <- samplesizesequential(k = k, alpha = alpha, power = 1 - beta, alternative = "one.sided",
+                              boundary = boundary, futility = gam, binding = TRUE)
+    near(x$bounds$z_efficacy, r$upper$bound, 1e-5)
+    near(x$bounds$z_futility, r$lower$bound, 1e-5)
+    near(x$inflation, max(r$n.I), 1e-5)
+    expect_equal(x$bounds$alpha_spent[k], alpha, tolerance = 1e-10)
+  })
+})
+
+test_that("binding futility lowers the efficacy bounds and keeps alpha only if futility stops the trial", {
+  nb <- samplesizesequential(k = 3, alternative = "one.sided", alpha = 0.025, boundary = "obf", futility = -2)
+  x <- samplesizesequential(k = 3, alternative = "one.sided", alpha = 0.025, boundary = "obf", futility = -2,
+                            binding = TRUE)
+  expect_true(all(x$bounds$z_efficacy < nb$bounds$z_efficacy)); expect_lt(x$inflation, nb$inflation)
+  expect_equal(x$bounds$z_efficacy * sqrt(x$timing), rep(x$bounds$z_efficacy[3], 3))
+  expect_output(print(x), "binding futility"); expect_output(print(nb), "non-binding futility")
+  expect_error(samplesizesequential(binding = TRUE), "futility")
+  set.seed(2); nsim <- 2e5; t <- x$timing; bd <- x$bounds
+  z <- t(apply(matrix(stats::rnorm(3 * nsim), nsim) * rep(sqrt(diff(c(0, t))), each = nsim), 1, cumsum)) /
+    rep(sqrt(t), each = nsim)
+  up <- z >= rep(bd$z_efficacy, each = nsim); lo <- z <= rep(bd$z_futility, each = nsim)
+  # First look at which either bound is crossed; reject if it is the efficacy bound.
+  first <- function(m) apply(m, 1, function(r) if (any(r)) which(r)[1] else Inf)
+  rej <- mean(first(up) < first(lo)); se <- sqrt(0.025 * 0.975 / nsim)
+  expect_lt(abs(rej - 0.025), 4 * se)
+  expect_gt(mean(apply(up, 1, any)), 0.025 + 4 * se) # overruling futility inflates alpha
+})
+
 test_that("samplesizesequential() keeps the type I error by simulation", {
   set.seed(1)
   for (b in c("obf", "ldpocock")) {

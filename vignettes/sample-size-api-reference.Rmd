@@ -515,6 +515,38 @@ samplesizebioequivalence(
 `iterative_tost` is preferred: the two methods agree closely near
 \(GMR=1\) but can diverge further away from it.
 
+## `powerbioequivalence()`
+
+```{r, eval = FALSE}
+powerbioequivalence(
+  n, design = c("crossover", "parallel"), gmr = 1,
+  cv_within = NULL, cv_between = NULL,
+  lower = 0.80, upper = 1.25, alpha = 0.05, allocation = 1,
+  method = c("exact", "nct")
+)
+```
+
+TOST power at a given total \(n\) (vectorised over `n`, `gmr` and the CV).
+With \(s=\widehat{SE}/SE\), \(df\,s^2\sim\chi^2_{df}\) and
+\(t=t_{1-\alpha,df}\), the exact power (`method = "exact"`, Owen 1965) is
+
+\[
+\int_0^{s^*}\left[\Phi\left(\frac{\theta_U-\theta_0}{SE}-ts\right)
+-\Phi\left(\frac{\theta_L-\theta_0}{SE}+ts\right)\right]dF(s),
+\qquad s^*=\frac{\theta_U-\theta_L}{2t\,SE}
+\]
+
+with \(SE=\sigma_w\sqrt{(1/n_1+1/n_2)/2}\) (crossover sequences
+\(n_1=\lceil n/2\rceil\), \(n_2=\lfloor n/2\rfloor\)) or
+\(SE=\sigma_b\sqrt{1/n_A+1/n_B}\) (parallel), and \(df=n-2\).
+`method = "nct"` is the noncentral-t formula of `samplesizebioequivalence()`.
+Both agree with `PowerTOST::power.TOST()` to 1e-8 in the package tests.
+
+```{r}
+powerbioequivalence(n = c(24, 36, 48), gmr = 0.95, cv_within = 0.30)
+powerbioequivalence(n = 100, design = "parallel", gmr = 0.95, cv_between = 0.40)
+```
+
 ## `samplesizeprecision()`
 
 ```{r, eval = FALSE}
@@ -602,6 +634,46 @@ Like `samplesizeadjustdropout()`, this returns a plain integer, not a
 `sample_size` object — it is a post-processing adjustment, not a full
 planning calculation.
 
+## `samplesizesequential()`
+
+```{r, eval = FALSE}
+samplesizesequential(
+  k = 3, timing = NULL, alpha = 0.05, power = 0.90,
+  alternative = c("two.sided", "one.sided"),
+  boundary = c("obf", "pocock", "ldobf", "ldpocock"),
+  futility = NULL, binding = FALSE, n_fixed = NULL
+)
+```
+
+With information fractions \(t_1<\dots<t_K=1\), the statistics \(Z_j\)
+are multivariate normal with \(E(Z_j)=\theta\sqrt{t_j}\) and
+\(\mathrm{cov}(Z_i,Z_j)=\sqrt{t_i/t_j}\); crossing probabilities come from
+the recursive integration of Armitage, McPherson and Rowe (1969). Classical
+bounds are \(c/\sqrt{t_j}\) (`"obf"`) or \(c\) (`"pocock"`); spending
+bounds use \(\alpha(t)=2-2\Phi(z_{1-\alpha/2}/\sqrt t)\) (`"ldobf"`) or
+\(\alpha\log(1+(e-1)t)\) (`"ldpocock"`). The drift \(\theta\) gives the
+target power and
+
+\[
+\text{inflation}=\left(\frac{\theta}{z_{1-\alpha_1}+z_{1-\beta}}\right)^2,
+\qquad n_{max}=\lceil\text{inflation}\times n_{fixed}\rceil
+\]
+
+with \(\alpha_1\) the one-sided level. `futility = gamma` (one-sided only)
+adds a futility bound spending \(\beta(1-e^{-\gamma t})/(1-e^{-\gamma})\).
+Non-binding (`gsDesign` `test.type = 4`) by default; `binding = TRUE`
+(`test.type = 3`) computes the type I error over the continuation region
+between the futility and efficacy bounds.
+
+```{r}
+samplesizesequential(k = 3, boundary = "ldobf", n_fixed = 170)
+samplesizesequential(k = 3, alternative = "one.sided", alpha = 0.025, boundary = "ldobf",
+                     futility = -2, binding = TRUE, n_fixed = 170)
+```
+
+The result is a `sample_size_sequential` object with `print()`, `plot()`
+(boundaries against information or sample size) and `report()` methods.
+
 ## `samplesize()` dispatcher
 
 `samplesize()` routes to the four functions above by `endpoint`:
@@ -654,7 +726,8 @@ None of these objects carry a `formula` or `reference` field. The formula
 for each specific call is documented on its function's help page
 (`?samplesizecontinuous`, `?samplesizebinary`, `?samplesizesurvival`,
 `?samplesizeordinal`, `?samplesizebioequivalence`,
-`?samplesizeprecision`, `?samplesizeclusteradjust`) and reproduced
+`?samplesizeprecision`, `?samplesizeclusteradjust`,
+`?powerbioequivalence`, `?samplesizesequential`) and reproduced
 above.
 
 ## References
@@ -666,3 +739,16 @@ Phillips KF. Power of the two one-sided tests procedure in bioequivalence.
 
 Donner A, Klar N. *Design and Analysis of Cluster Randomization Trials in
 Health Research*. Arnold; 2000.
+
+Owen DB. A special case of a bivariate non-central t-distribution.
+*Biometrika*. 1965;52(3/4):437-446.
+
+Armitage P, McPherson CK, Rowe BC. Repeated significance tests on
+accumulating data. *Journal of the Royal Statistical Society, Series A*.
+1969;132(2):235-244.
+
+Lan KKG, DeMets DL. Discrete sequential boundaries for clinical trials.
+*Biometrika*. 1983;70(3):659-663.
+
+Jennison C, Turnbull BW. *Group Sequential Methods with Applications to
+Clinical Trials*. Chapman & Hall/CRC; 2000.

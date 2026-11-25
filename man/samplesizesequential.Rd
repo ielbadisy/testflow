@@ -12,6 +12,7 @@ samplesizesequential(
   alternative = c("two.sided", "one.sided"),
   boundary = c("obf", "pocock", "ldobf", "ldpocock"),
   futility = NULL,
+  binding = FALSE,
   n_fixed = NULL
 )
 }
@@ -38,8 +39,14 @@ the Lan-DeMets spending functions \code{ldobf} (O'Brien-Fleming type) and
 
 \item{futility}{\code{NULL} (no futility bound) or the parameter \eqn{\gamma}
 of the Hwang-Shih-DeCani beta-spending function, which sets a
-non-binding futility bound (\code{one.sided} designs only). Negative values
+futility bound (\code{one.sided} designs only). Negative values
 (e.g. \code{-2}, \code{-4}) spend little beta early.}
+
+\item{binding}{Is the futility bound binding? \code{FALSE} (default): the
+efficacy bounds ignore it, so the type I error is kept whether or not
+the trial stops for futility. \code{TRUE}: the efficacy bounds count on
+stopping for futility, which lowers them (and the inflation factor), but
+the type I error exceeds \code{alpha} if a futility crossing is overruled.}
 
 \item{n_fixed}{Optional sample size of the fixed (single-analysis) design
 with the same \code{alpha}, \code{power} and effect, e.g. from
@@ -88,19 +95,27 @@ one-sided level, so \eqn{n_{max}} = inflation \eqn{\times} \code{n_fixed}.
 With \code{futility}, the futility bound spends beta under the alternative
 with \eqn{\beta(t)=\beta(1-e^{-\gamma t})/(1-e^{-\gamma})}
 (\eqn{\beta t} for \eqn{\gamma=0}); \eqn{\theta} is then the drift at
-which the final futility and efficacy bounds meet (\code{gsDesign},
-\code{test.type = 4}). The futility bound is non-binding: the efficacy bounds
-and the cumulative alpha ignore it, while the expected sample sizes and
-the power assume it is followed.
+which the final futility and efficacy bounds meet. A non-binding
+futility bound (\code{gsDesign}, \code{test.type = 4}) is ignored by the efficacy
+bounds and the cumulative alpha, while the expected sample sizes and the
+power assume it is followed. A binding one (\code{test.type = 3}) also enters
+the type I error: the alpha recursion integrates over the continuation
+region (futility, efficacy) at earlier looks, so the efficacy bounds
+depend on \eqn{\theta} and are solved jointly with the futility bounds,
+look by look for spending bounds, through the constant \eqn{c} for
+classical ones.
 
 Results are validated against \code{gsDesign::gsDesign()} (bounds and
-inflation factor within 1e-4) in the package tests.
+inflation factor within 1e-5; \code{gsDesign} has no classical bounds with
+futility) in the package tests.
 }
 \examples{
 fx <- samplesizecontinuous(delta = 0.5, sd = 1, power = 0.9)
 samplesizesequential(k = 3, boundary = "ldobf", n_fixed = fx)
 samplesizesequential(timing = c(0.5, 1), alternative = "one.sided", alpha = 0.025,
                      boundary = "ldpocock", futility = -2, n_fixed = 170)
+samplesizesequential(k = 3, alternative = "one.sided", alpha = 0.025, boundary = "ldobf",
+                     futility = -2, binding = TRUE, n_fixed = 170)
 }
 \references{
 Armitage P, McPherson CK, Rowe BC. Repeated significance tests on

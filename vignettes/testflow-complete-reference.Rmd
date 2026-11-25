@@ -973,6 +973,31 @@ under-sizing studies by up to ~20% at small \(n\)).
 samplesizebioequivalence(design = "crossover", gmr = 0.95, cv_within = 0.30, alpha = 0.05, power = 0.90)
 ```
 
+`powerbioequivalence()` gives the TOST power at a given total \(n\):
+exact by Owen's Q (default) or by the noncentral-t formula above
+(`method = "nct"`), both equal to `PowerTOST::power.TOST()` to 1e-8.
+
+```{r}
+powerbioequivalence(n = c(24, 36, 48), gmr = 0.95, cv_within = 0.30)
+```
+
+## Group sequential designs
+
+`samplesizesequential()` computes the boundaries of a design with `k`
+analyses of a normal statistic (\(E(Z_j)=\theta\sqrt{t_j}\),
+\(\mathrm{cov}(Z_i,Z_j)=\sqrt{t_i/t_j}\)) by recursive numerical
+integration (Armitage, McPherson and Rowe 1969): classical O'Brien-Fleming
+or Pocock bounds, or Lan-DeMets spending. The inflation factor
+\((\theta/(z_{1-\alpha_1}+z_{1-\beta}))^2\) scales `n_fixed` to the maximum
+size. One-sided designs can add a Hwang-Shih-DeCani futility bound
+(`futility = gamma`), non-binding by default or binding (`binding = TRUE`,
+efficacy bounds computed given futility stopping). Results agree with
+`gsDesign::gsDesign()` in the package tests.
+
+```{r}
+samplesizesequential(k = 3, boundary = "ldobf", n_fixed = 170)
+```
+
 ## Precision-based sample size
 
 `samplesizeprecision()` sizes a study to a target confidence-interval
@@ -1035,12 +1060,14 @@ samplesizeadjustdropout(100, dropout = 0.15)
 | Ordinal | parallel | superiority | Noether approximation |
 | Bioequivalence | crossover, parallel | equivalence (TOST) | iterative TOST or normal approximation, log scale |
 | Precision | one-sample, two-sample, log-OR | CI half-width (no power/objective) | continuous and binary CI-width formulas |
+| Group sequential | any (normal test statistic) | superiority, one- or two-sided, optional binding or non-binding futility | O'Brien-Fleming, Pocock, Lan-DeMets spending; recursive numerical integration |
 
 Every `sample_size` object also has `print()`, `summary()`, `report()`,
 `as.data.frame()`, and `plot(type = "summary"/"curve"/"both")` methods. See
 `?samplesizecontinuous`, `?samplesizebinary`, `?samplesizesurvival`,
 `?samplesizeordinal`, `?samplesizebioequivalence`,
-`?samplesizeprecision`, and `?samplesizeclusteradjust` for the complete
+`?samplesizeprecision`, `?samplesizeclusteradjust`, `?powerbioequivalence`
+and `?samplesizesequential` for the complete
 argument reference and every `design`/`objective`/`method` combination.
 
 # References
@@ -1171,3 +1198,16 @@ Phillips KF. Power of the two one-sided tests procedure in bioequivalence.
 
 Donner A, Klar N. *Design and Analysis of Cluster Randomization Trials in
 Health Research*. Arnold; 2000.
+
+Owen DB. A special case of a bivariate non-central t-distribution.
+*Biometrika*. 1965;52(3/4):437-446.
+
+Armitage P, McPherson CK, Rowe BC. Repeated significance tests on
+accumulating data. *Journal of the Royal Statistical Society, Series A*.
+1969;132(2):235-244.
+
+Lan KKG, DeMets DL. Discrete sequential boundaries for clinical trials.
+*Biometrika*. 1983;70(3):659-663.
+
+Jennison C, Turnbull BW. *Group Sequential Methods with Applications to
+Clinical Trials*. Chapman & Hall/CRC; 2000.

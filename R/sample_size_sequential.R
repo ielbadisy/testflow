@@ -23,8 +23,13 @@
 #'   `ldpocock` (Pocock type).
 #' @param futility `NULL` (no futility bound) or the parameter \eqn{\gamma}
 #'   of the Hwang-Shih-DeCani beta-spending function, which sets a
-#'   non-binding futility bound (`one.sided` designs only). Negative values
+#'   futility bound (`one.sided` designs only). Negative values
 #'   (e.g. `-2`, `-4`) spend little beta early.
+#' @param binding Is the futility bound binding? `FALSE` (default): the
+#'   efficacy bounds ignore it, so the type I error is kept whether or not
+#'   the trial stops for futility. `TRUE`: the efficacy bounds count on
+#'   stopping for futility, which lowers them (and the inflation factor), but
+#'   the type I error exceeds `alpha` if a futility crossing is overruled.
 #' @param n_fixed Optional sample size of the fixed (single-analysis) design
 #'   with the same `alpha`, `power` and effect, e.g. from
 #'   [samplesizecontinuous()] or [samplesizebinary()]: a number, or a
@@ -62,13 +67,19 @@
 #' With `futility`, the futility bound spends beta under the alternative
 #' with \eqn{\beta(t)=\beta(1-e^{-\gamma t})/(1-e^{-\gamma})}
 #' (\eqn{\beta t} for \eqn{\gamma=0}); \eqn{\theta} is then the drift at
-#' which the final futility and efficacy bounds meet (`gsDesign`,
-#' `test.type = 4`). The futility bound is non-binding: the efficacy bounds
-#' and the cumulative alpha ignore it, while the expected sample sizes and
-#' the power assume it is followed.
+#' which the final futility and efficacy bounds meet. A non-binding
+#' futility bound (`gsDesign`, `test.type = 4`) is ignored by the efficacy
+#' bounds and the cumulative alpha, while the expected sample sizes and the
+#' power assume it is followed. A binding one (`test.type = 3`) also enters
+#' the type I error: the alpha recursion integrates over the continuation
+#' region (futility, efficacy) at earlier looks, so the efficacy bounds
+#' depend on \eqn{\theta} and are solved jointly with the futility bounds,
+#' look by look for spending bounds, through the constant \eqn{c} for
+#' classical ones.
 #'
 #' Results are validated against `gsDesign::gsDesign()` (bounds and
-#' inflation factor within 1e-4) in the package tests.
+#' inflation factor within 1e-5; `gsDesign` has no classical bounds with
+#' futility) in the package tests.
 #' @references
 #' Armitage P, McPherson CK, Rowe BC. Repeated significance tests on
 #' accumulating data. *Journal of the Royal Statistical Society, Series A*.
@@ -88,32 +99,33 @@
 #' samplesizesequential(k = 3, boundary = "ldobf", n_fixed = fx)
 #' samplesizesequential(timing = c(0.5, 1), alternative = "one.sided", alpha = 0.025,
 #'                      boundary = "ldpocock", futility = -2, n_fixed = 170)
+#' samplesizesequential(k = 3, alternative = "one.sided", alpha = 0.025, boundary = "ldobf",
+#'                      futility = -2, binding = TRUE, n_fixed = 170)
 #' @export
 samplesizesequential <- function(k = 3, timing = NULL, alpha = 0.05, power = 0.90,
                                  alternative = c("two.sided", "one.sided"),
                                  boundary = c("obf", "pocock", "ldobf", "ldpocock"), futility = NULL,
-                                 n_fixed = NULL) {
+                                 binding = FALSE, n_fixed = NULL) {
   alternative <- match.arg(alternative); boundary <- match.arg(boundary)
   sample_size_validate_probability(alpha, "alpha"); sample_size_validate_probability(power, "power")
   t <- if (is.null(timing)) seq_len(k) / k else if (timing[length(timing)] < 1) c(timing, 1) else timing
   if (any(diff(c(0, t)) <= 0) || t[length(t)] != 1) stop("`timing` must increase within (0, 1].", call. = FALSE)
   two <- alternative == "two.sided"
   if (two && !is.null(futility)) stop("`futility` needs `alternative = \"one.sided\"`.", call. = FALSE)
+  if (binding && is.null(futility)) stop("`binding = TRUE` needs `futility`.", call. = FALSE)
   if (inherits(n_fixed, "sample_size")) n_fixed <- n_fixed$n_total %||% sum(n_fixed$n_adjusted)
   k <- length(t); a1 <- if (two) alpha / 2 else alpha; beta <- 1 - power
   low <- function(b) if (two) -b else rep(-Inf, k)
 
-  # Efficacy bounds under H0 (futility is non-binding, so ignored here).
-  b <- if (boundary %in% c("obf", "pocock")) {
-    f <- if (boundary == "obf") 1 / sqrt(t) else rep(1, k)
-    cc <- stats::uniroot(function(c) sum(gsprob(low(c * f), c * f, t, 0)) - (1 + two) * a1, c(0.5, 10),
-                         tol = 1e-12)$root
-    cc * f
-  } else {
-    sf <- if (boundary == "ldobf") function(x) 2 * stats::pnorm(stats::qnorm(a1 / 2) / sqrt(x))
-      else function(x) a1 * log(1 + (exp(1) - 1) * x)
-    gsspend(t, diff(c(0, sf(t))), 0, two)
-  }
+  cls <- boundary %in% c("obf", "pocock")
+  f <- if (boundary == "obf") 1 / sqrt(t) else rep(1, k)
+  sf <- if (boundary == "ldobf") function(x) 2 * stats::pnorm(stats::qnorm(a1 / 2) / sqrt(x))
+    else function(x) a1 * log(1 + (exp(1) - 1) * x)
+  # Efficacy bounds under H0 ignoring futility (none, or non-binding).
+  b <- if (cls) {
+    f * stats::uniroot(function(c) sum(gsprob(low(c * f), c * f, t, 0)) - (1 + two) * a1, c(0.5, 10),
+                       tol = 1e-12)$root
+  } else gsspend(t, diff(c(0, sf(t))), 0, two)
   fixed <- stats::qnorm(1 - a1) + stats::qnorm(power)
 
   # Drift for the target power; with futility, the drift at which the beta-spending futility bound meets b_K.
@@ -124,13 +136,20 @@ samplesizesequential <- function(k = 3, timing = NULL, alpha = 0.05, power = 0.9
   } else {
     g <- futility
     bs <- if (g == 0) beta * t else beta * (1 - exp(-g * t)) / (1 - exp(-g))
-    fut <- function(th) gsfutility(t, diff(c(0, bs)), b, th)
-    th <- stats::uniroot(function(th) sum(gsprob(fut(th), b, t, th)[, 2]) - beta, c(0.5, 3) * fixed, tol = 1e-12,
-                         extendInt = "downX")$root
-    a <- fut(th)
+    bi <- diff(c(0, bs))
+    # Binding: the efficacy bounds depend on the futility bounds, hence on th.
+    des <- if (!binding) function(th) gsfutility(t, bi, b, th)
+      else if (cls) function(th) {
+        cc <- stats::uniroot(function(c) sum(gsprob(gsfutility(t, bi, c * f, th)$a, c * f, t, 0)[, 1]) - a1,
+                             c(0.5, 10), tol = 1e-12)$root
+        gsfutility(t, bi, cc * f, th)
+      } else function(th) gsfutility(t, bi, NULL, th, diff(c(0, sf(t))))
+    th <- stats::uniroot(function(th) with(des(th), sum(gsprob(a, b, t, th)[, 2])) - beta, c(0.99, 3) * fixed,
+                         tol = 1e-12, extendInt = "downX")$root
+    d <- des(th); a <- d$a; b <- d$b
   }
   p0 <- gsprob(a, b, t, 0); p1 <- gsprob(a, b, t, th)
-  alpha_cum <- cumsum(rowSums(gsprob(low(b), b, t, 0)[, 1:(1 + two), drop = FALSE]))
+  alpha_cum <- cumsum(if (binding) p0[, 1] else rowSums(gsprob(low(b), b, t, 0)[, 1:(1 + two), drop = FALSE]))
   ifl <- (th / fixed)^2
   # Expected sample size: stop at look j with the probability of crossing either bound there.
   en <- function(p) sum(t * c(rowSums(p)[-k], 1 - sum(rowSums(p)[-k])))
@@ -145,8 +164,8 @@ samplesizesequential <- function(k = 3, timing = NULL, alpha = 0.05, power = 0.9
   lab <- c(obf = "O'Brien-Fleming", pocock = "Pocock", ldobf = "Lan-DeMets O'Brien-Fleming",
            ldpocock = "Lan-DeMets Pocock")[[boundary]]
   out <- list(k = k, timing = t, alpha = alpha, power = power, alternative = alternative, boundary = boundary,
-              futility = futility, method = paste0(lab, if (!is.null(futility))
-                paste0(", HSD(", format(futility), ") non-binding futility")),
+              futility = futility, binding = binding, method = paste0(lab, if (!is.null(futility))
+                paste0(", HSD(", format(futility), ") ", if (binding) "binding" else "non-binding", " futility")),
               bounds = bd, inflation = ifl, drift = th, n_fixed = n_fixed,
               n_max = if (!is.null(n_fixed)) sample_size_round(ifl * n_fixed - 1e-9),
               n_expected = if (!is.null(n_fixed)) c(H0 = en(p0), H1 = en(p1)) * ifl * n_fixed)
@@ -213,15 +232,23 @@ gsspend <- function(t, inc, th, two) {
   b
 }
 
-# Futility bounds spending beta increments `inc` under drift th, capped at the efficacy bound; a_K = b_K.
-gsfutility <- function(t, inc, b, th) {
-  s <- NULL; tp <- 0; k <- length(t); a <- b
-  for (j in seq_len(k - 1)) {
+# Futility bounds a spending beta increments `inc` under drift th, capped at the efficacy bound; a_K = b_K.
+# With `ainc` (binding), each b_j is first solved to spend ainc[j] under H0 given continuation in (a, b) so far.
+gsfutility <- function(t, inc, b, th, ainc = NULL) {
+  s <- s0 <- NULL; tp <- 0; k <- length(t); a <- numeric(k)
+  for (j in seq_len(k)) {
+    # At extreme drifts the futility bound can leave less H0 mass than ainc[j]: then stop everyone (b_j = -20).
+    g <- function(x) gscross(s0, -Inf, x, t[j], tp, 0)[1] - ainc[j]
+    if (!is.null(ainc)) b[j] <- if (g(-20) <= 0) -20 else stats::uniroot(g, c(-20, 10), tol = 1e-12)$root
     f <- function(x) gscross(s, x, b[j], t[j], tp, th)[2] - inc[j]
-    a[j] <- if (f(b[j]) <= 0) b[j] else stats::uniroot(f, c(-20, b[j]), tol = 1e-12)$root
-    s <- gsnext(s, a[j], b[j], t[j], tp, th); tp <- t[j]
+    a[j] <- if (j == k || f(b[j]) <= 0) b[j] else stats::uniroot(f, c(-20, b[j]), tol = 1e-12)$root
+    if (j < k) {
+      s <- gsnext(s, a[j], b[j], t[j], tp, th)
+      if (!is.null(ainc)) s0 <- gsnext(s0, a[j], b[j], t[j], tp, 0)
+    }
+    tp <- t[j]
   }
-  a
+  list(a = a, b = b)
 }
 
 #' Print a group sequential design

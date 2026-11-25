@@ -65,17 +65,19 @@ res
 #> * Normality: sbp_3m (male): acceptable: Approximate normality looks reasonable. (method=Shapiro-Wilk; statistic=0.98; p=0.233)
 #> * Variance homogeneity: acceptable: Variance homogeneity looks reasonable. (method=Levene test; statistic=1.57)
 #> * Extreme outliers: warning: 4 potential outlier(s) flagged by IQR. (IQR rule, n = 4)
-#> * Variance ratio check: acceptable: Variance ratio looks reasonable. (statistic=1.27)
+#> * Variance ratio check: acceptable: Variance ratio looks reasonable. (method=F-test (var.test); statistic=1.27)
 #> 
 #> Recommended test
 #> Student independent t-test
+#> Student independent t-test chosen: Shapiro-Wilk normality p = 0.913 (female), p = 0.233 (male); Levene p = 0.211 (alpha = 0.05); normality and equal variances look acceptable.
 #> 
 #> Result
 #> H0: the population mean or location of sbp_3m is equal across levels of sex.
 #> statistic = -1.91, df = 178.00, p = 0.058, 95% CI [-11.22, 0.18]
 #> 
 #> Effect size
-#> Cohen's d: -0.29, small
+#> Cohen's d: -0.29 [-0.58, 0.01], small
+#> Hedges' g: -0.28 [-0.58, 0.01], small
 #> 
 #> Report
 #> The two independent groups workflow for sbp_3m did not show a statistically significant result using Student independent t-test, statistic = -1.91, df = 178.00, p = 0.058. The 95% confidence interval was [-11.22, 0.18]. The effect size was small (Cohen's d = -0.29). H0: the population mean or location of sbp_3m is equal across levels of sex.
@@ -134,6 +136,7 @@ paired
 #> 
 #> Recommended test
 #> Paired t-test
+#> Paired t-test chosen: Shapiro-Wilk normality of the paired differences p = 0.557 (alpha = 0.05); normality looks acceptable.
 #> 
 #> Result
 #> H0: the mean or median paired difference (sbp_3m - sbp_baseline) equals 0.
@@ -283,21 +286,24 @@ samplesizebinary()
 samplesizesurvival()
 samplesizeordinal()
 samplesizebioequivalence()
+powerbioequivalence()
 samplesizeprecision()
 samplesizeadjustdropout()
 samplesizeclusteradjust()
+samplesizesequential()
 ```
 
 Supported planning settings:
 
-| Endpoint       | Supported design(s)                        | Supported objective(s)                    | Formula family                                                                         |
-|----------------|--------------------------------------------|-------------------------------------------|----------------------------------------------------------------------------------------|
-| Continuous     | parallel, paired, repeated(2+ time points) | superiority, non-inferiority, equivalence | normal-approximation formulas for mean difference and repeated-measures approximations |
-| Binary         | parallel, paired, repeated(2 time points)  | superiority, non-inferiority, equivalence | risk-difference planning and discordant-pair planning                                  |
-| Survival       | parallel                                   | superiority, non-inferiority, equivalence | event-based proportional hazards planning, optional uniform-accrual adjustment         |
-| Ordinal        | parallel                                   | superiority                               | Noether approximation                                                                  |
-| Bioequivalence | crossover, parallel                        | equivalence (TOST)                        | iterative TOST or normal approximation, log scale                                      |
-| Precision      | one-sample, two-sample, log-OR             | CI half-width (no power/objective)        | continuous and binary CI-width formulas                                                |
+| Endpoint         | Supported design(s)                        | Supported objective(s)                                   | Formula family                                                                         |
+|------------------|--------------------------------------------|----------------------------------------------------------|----------------------------------------------------------------------------------------|
+| Continuous       | parallel, paired, repeated(2+ time points) | superiority, non-inferiority, equivalence                | normal-approximation formulas for mean difference and repeated-measures approximations |
+| Binary           | parallel, paired, repeated(2 time points)  | superiority, non-inferiority, equivalence                | risk-difference planning and discordant-pair planning                                  |
+| Survival         | parallel                                   | superiority, non-inferiority, equivalence                | event-based proportional hazards planning, optional uniform-accrual adjustment         |
+| Ordinal          | parallel                                   | superiority                                              | Noether approximation                                                                  |
+| Bioequivalence   | crossover, parallel                        | equivalence (TOST)                                       | iterative TOST or normal approximation, log scale                                      |
+| Precision        | one-sample, two-sample, log-OR             | CI half-width (no power/objective)                       | continuous and binary CI-width formulas                                                |
+| Group sequential | any (normal test statistic)                | superiority (one- or two-sided), optional futility bound | O'Brien-Fleming, Pocock, Lan-DeMets spending; recursive numerical integration          |
 
 Example:
 
@@ -329,6 +335,14 @@ repeated_ss <- samplesizecontinuous(
 repeated_ss
 plot(repeated_ss)
 plot(repeated_ss, type = "curve")
+
+# Power of a 2x2 crossover bioequivalence study at given sizes
+powerbioequivalence(n = c(24, 36, 48), gmr = 0.95, cv_within = 0.30)
+
+# Three-look group sequential version of a fixed design with n = 170
+seq_ss <- samplesizesequential(k = 3, boundary = "ldobf", n_fixed = 170)
+seq_ss
+plot(seq_ss)
 ```
 
 The formulas and reporting language are based on:
