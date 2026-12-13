@@ -89,3 +89,19 @@ test_that("sumtab validates formula shape and selected columns", {
   expect_error(sumtab(x ~ 1, dat), "one-sided")
   expect_error(sumtab(~ missing, dat), "Missing required column")
 })
+
+test_that("sumtab method fixes the numeric test for every variable", {
+  set.seed(7)
+  d <- data.frame(y = rexp(60), z = rnorm(60), x = rep(c("u", "v", "v"), 20), g = rep(c("a", "b"), each = 30), k = rep(c("a", "b", "c"), 20))
+  two <- lapply(c(welch = "welch", student = "student", wilcoxon = "wilcoxon"),
+                function(m) sumtab(~ y + z + x | g, d, p_value = TRUE, p_digits = 8, method = m))
+  p <- function(s) as.numeric(s$p.value[1:2])
+  expect_equal(two$welch$test[1:3], c("Welch t-test", "Welch t-test", "Chi-square test of independence"))
+  expect_equal(p(two$welch), c(stats::t.test(y ~ g, d)$p.value, stats::t.test(z ~ g, d)$p.value), tolerance = 1e-6)
+  expect_equal(p(two$student)[1], stats::t.test(y ~ g, d, var.equal = TRUE)$p.value, tolerance = 1e-6)
+  expect_equal(p(two$wilcoxon)[1], stats::wilcox.test(y ~ g, d, exact = FALSE)$p.value, tolerance = 1e-6)
+  expect_equal(p(two$welch)[1], testtwogroups(y ~ g, d, plot = FALSE)$primary_test$p.value, tolerance = 1e-6)
+  multi <- vapply(c("welch", "student", "wilcoxon"), function(m) sumtab(~ y | k, d, p_value = TRUE, method = m)$test[1], "")
+  expect_equal(unname(multi), c("Welch ANOVA", "One-way ANOVA", "Kruskal-Wallis test"))
+  expect_identical(sumtab(~ y + z | g, d, p_value = TRUE), sumtab(~ y + z | g, d, p_value = TRUE, method = "auto"))
+})

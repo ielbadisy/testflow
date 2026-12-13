@@ -1,3 +1,7 @@
+# testflow 1.1.17
+
+* `sumtab()` gains `method = c("auto", "welch", "student", "wilcoxon")`, the test behind the p-values of the numeric variables. `"auto"` (default, unchanged) picks it per variable from the pre-tests; the others fix one test for the whole table (Welch ANOVA, one-way ANOVA or Kruskal-Wallis with more than two groups). `method = "welch"` gives the same p-values as the `testtwogroups()` default.
+
 # testflow 1.1.16
 
 * New `powerbioequivalence()`: power of the two one-sided tests (TOST) for average bioequivalence at a given total n, for a 2x2 crossover or a parallel design (with `allocation`). `method = "exact"` (default) integrates Owen's Q; `method = "nct"` is the noncentral-t approximation that `samplesizebioequivalence()` uses in its search. Both agree with `PowerTOST::power.TOST()` to 1e-8 over a grid of CV, GMR, n, alpha and limits.

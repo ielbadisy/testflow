@@ -378,9 +378,9 @@ sumtab(~ age + sex + sbp_3m | treatment, cardio, p_value = TRUE)
 ## What Is Implemented
 
 `testtwogroups()` runs Welch's t-test by default. In `testtwogroups()`,
-`testgroups()`, `testpaired()` and `testonesample()`, `method` fixes the
-test in advance, and `method = "auto"` picks it from the assumption
-checks.
+`testgroups()`, `testpaired()`, `testonesample()` and `sumtab()`,
+`method` fixes the test in advance, and `method = "auto"` picks it from
+the assumption checks.
 
 | Study design                                | Main function                          | Tests considered                                                                                              |
 |---------------------------------------------|----------------------------------------|---------------------------------------------------------------------------------------------------------------|
