@@ -8,7 +8,7 @@ test_that("testtwogroups method fixes the primary test", {
   expect_equal(w$primary_test$p.value, stats::t.test(y ~ g, df)$p.value)
   expect_equal(s$primary_test$p.value, stats::t.test(y ~ g, df, var.equal = TRUE)$p.value)
   expect_equal(r$primary_test$p.value, stats::wilcox.test(y ~ g, df, exact = FALSE)$p.value)
-  expect_match(w$recommended$rationale, "Pre-specified")
+  expect_match(w$recommended$rationale, "Fixed test")
   a <- testtwogroups(y ~ g, df, plot = FALSE)
   expect_equal(a$recommended$test, testtwogroups(y ~ g, df, method = "welch", plot = FALSE)$recommended$test)
 })
@@ -33,7 +33,7 @@ test_that("testgroups, testpaired and testonesample accept a fixed test", {
   expect_equal(p(testonesample(d, y, mu = 1, method = "t", plot = FALSE)), stats::t.test(d$y, mu = 1)$p.value)
   expect_equal(p(testonesample(d, y, mu = 1, method = "wilcoxon", plot = FALSE)),
                stats::wilcox.test(d$y, mu = 1, exact = FALSE)$p.value)
-  expect_match(testgroups(y ~ g, d, method = "welch", plot = FALSE)$recommended$rationale, "Pre-specified")
+  expect_match(testgroups(y ~ g, d, method = "welch", plot = FALSE)$recommended$rationale, "Fixed test")
 })
 
 test_that("rank tests state a rank null and tests of means a mean null", {

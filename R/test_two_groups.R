@@ -7,7 +7,7 @@
 #' @param plot Logical; include a ggplot object.
 #' @param na.rm Logical; remove missing values.
 #' @param method Primary test. `"welch"` (default), `"student"`,
-#'   `"wilcoxon"` or `"brunnermunzel"` fixes it in advance, as a pre-specified analysis plan would;
+#'   `"wilcoxon"` or `"brunnermunzel"` fixes it;
 #'   the pre-tests are still reported as descriptive checks. `"auto"` (the
 #'   default before 1.1.15) picks the test from the normality and Levene
 #'   pre-tests. The

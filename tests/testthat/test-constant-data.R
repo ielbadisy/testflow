@@ -14,7 +14,7 @@ test_that("one constant group does not stop the two-group tests", {
 
 test_that("one constant group does not stop the multi-group tests", {
   d <- data.frame(y = c(rep(1, 10), V, V + 1), g = gl(3, 10))
-  expect_equal(p(testgroups(y ~ g, d)), stats::kruskal.test(y ~ g, d)$p.value)
+  expect_equal(p(testgroups(y ~ g, d, method = "auto")), stats::kruskal.test(y ~ g, d)$p.value)
   expect_equal(p(testgroups(y ~ g, d, method = "anova")), summary(stats::aov(y ~ g, d))[[1]][["Pr(>F)"]][1])
   w <- testgroups(y ~ g, d, method = "welch")
   expect_true(is.na(p(w)))
@@ -31,7 +31,7 @@ test_that("tests without any variation are NA, the valid ones still run", {
   expect_true(is.na(suppressWarnings(sumtab(~ y | g, flat, p_value = TRUE, method = "student"))$p.value))
   shift <- data.frame(b = 1:10, a = 2:11)
   expect_true(is.na(p(testpaired(a ~ b, shift, method = "t"))))
-  expect_lt(p(testpaired(a ~ b, shift)), .01)
+  expect_lt(p(testpaired(a ~ b, shift, method = "auto")), .01)
   expect_true(is.na(p(testpaired(a ~ b, data.frame(b = 1:10, a = 1:10)))))
   expect_true(is.na(p(testonesample(data.frame(y = rep(3, 10)), y, mu = 3))))
 })

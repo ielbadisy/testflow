@@ -15,10 +15,9 @@
 #'   [stats::p.adjust()] for the `"welch"`, `"wilcoxon"`, `"dunn"` and
 #'   `"conover"` post hoc tests (Tukey, Games-Howell and DSCF carry their own
 #'   studentized-range adjustment).
-#' @param method Primary test. `"auto"` (default) picks it from the pre-tests.
-#'   `"anova"`, `"welch"` or `"kruskal"` fixes it in advance, as a
-#'   pre-specified analysis plan would; the pre-tests are then descriptive
-#'   checks only. The
+#' @param method Primary test. `"welch"` (default, Welch ANOVA), `"anova"` or
+#'   `"kruskal"` fixes it, and the pre-tests are then descriptive checks only.
+#'   `"auto"` picks it from the pre-tests (the default before 1.2.0). The
 #'   `"auto"` choice can switch from a test of means to a rank test, which
 #'   answers a different question.
 #' @param plot Logical; include a ggplot object.
@@ -84,7 +83,7 @@ testgroups <- function(formula, data, group = NULL, alpha = 0.05,
                        posthoc = c("auto", "tukey", "gameshowell", "welch", "wilcoxon", "dunn", "conover", "dscf",
                                    "none"),
                        plot = TRUE, na.rm = TRUE, p.adjust.method = "BH",
-                       method = c("auto", "anova", "welch", "kruskal")) {
+                       method = c("welch", "anova", "kruskal", "auto")) {
   method <- match.arg(method)
   posthoc <- if (isTRUE(posthoc)) "auto" else if (isFALSE(posthoc)) "none" else match.arg(posthoc)
   vars <- resolve_formula_pair(tf_formula_arg(substitute(formula), parent.frame()), tf_formula_arg(substitute(data), parent.frame()), substitute(group), missing(group))

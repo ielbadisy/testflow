@@ -2,7 +2,8 @@
 #' @param formula A formula such as `y ~ x`, or a data frame when using pipe/data-first style.
 #' @param data A data frame, or a first numeric column when using data-first style.
 #' @param y Second numeric column. Optional when using formula style.
-#' @param method Correlation method or `"auto"`. Only `"auto"` runs the
+#' @param method Correlation method: `"pearson"` (default), `"spearman"`,
+#'   `"kendall"` or `"auto"` (the default before 1.2.0). Only `"auto"` runs the
 #'   Shapiro-Wilk pre-test (to choose Pearson or Spearman); a given method
 #'   reports normality as "not checked". Shapiro-Wilk is never run for
 #'   n > 5000 (normality is then "not checked"; use a Q-Q plot).
@@ -32,7 +33,7 @@
 #' Kendall, M. G. (1938). A new measure of rank correlation. \emph{Biometrika},
 #' 30(1/2), 81-93.
 #' @export
-testcorrelation <- function(formula, data, y = NULL, method = c("auto", "pearson", "spearman", "kendall"), alpha = 0.05, plot = TRUE, na.rm = TRUE,
+testcorrelation <- function(formula, data, y = NULL, method = c("pearson", "spearman", "kendall", "auto"), alpha = 0.05, plot = TRUE, na.rm = TRUE,
                             covariates = NULL) {
   method <- match.arg(method)
   vars <- resolve_formula_pair(tf_formula_arg(substitute(formula), parent.frame()), tf_formula_arg(substitute(data), parent.frame()), substitute(y), missing(y), rhs_label = "x")
@@ -72,7 +73,7 @@ testcorrelation <- function(formula, data, y = NULL, method = c("auto", "pearson
   } else NULL
   h0 <- h0_no_correlation(x_nm, y_nm)
   corr_assumptions <- switch(chosen, pearson = assumption_checks(linearity, normality, outliers), spearman = assumption_checks(monotonicity, outliers, assumption_check("Normality", "not required", "Normality is not required for Spearman correlation.")), kendall = assumption_checks(monotonicity, outliers, assumption_check("Normality", "not required", "Normality is not required for Kendall correlation.")))
-  out <- new_testflow("correlation", "two numeric variables", y_nm, x_nm, data = df, descriptives = descriptives_numeric(df, c(x_nm, y_nm)), assumptions = corr_assumptions, recommended = list(test = chosen_label, rationale = if (method == "auto") recommend_rationale(chosen_label, normality, alpha = alpha, extra = if (any(outlier_flags$is_outlier, na.rm = TRUE)) "IQR outliers were flagged, which also favours Spearman" else "no IQR outliers were flagged") else paste0(chosen_label, " was requested by the user (method = \"", method, "\").")), primary_test = add_null_hypothesis(safe_tidy_htest(primary, chosen_label), h0), alternative_tests = list(correlation_table = .bt(method = c("Pearson", "Spearman", "Kendall"), statistic = c(unname(pearson$estimate), unname(spearman$estimate), unname(kendall$estimate)), p.value = c(pearson$p.value, spearman$p.value, kendall$p.value)), pearson = add_null_hypothesis(safe_tidy_htest(pearson, "Pearson correlation"), h0), spearman = add_null_hypothesis(safe_tidy_htest(spearman, "Spearman correlation"), h0), kendall = add_null_hypothesis(safe_tidy_htest(kendall, "Kendall correlation"), h0)), effect_size = effect, plot = plt, call = match.call(), subclass = "correlation")
+  out <- new_testflow("correlation", "two numeric variables", y_nm, x_nm, data = df, descriptives = descriptives_numeric(df, c(x_nm, y_nm)), assumptions = corr_assumptions, recommended = list(test = chosen_label, rationale = if (method == "auto") recommend_rationale(chosen_label, normality, alpha = alpha, extra = if (any(outlier_flags$is_outlier, na.rm = TRUE)) "IQR outliers were flagged, which also favours Spearman" else "no IQR outliers were flagged") else fixed_rationale(method, checks = FALSE)), primary_test = add_null_hypothesis(safe_tidy_htest(primary, chosen_label), h0), alternative_tests = list(correlation_table = .bt(method = c("Pearson", "Spearman", "Kendall"), statistic = c(unname(pearson$estimate), unname(spearman$estimate), unname(kendall$estimate)), p.value = c(pearson$p.value, spearman$p.value, kendall$p.value)), pearson = add_null_hypothesis(safe_tidy_htest(pearson, "Pearson correlation"), h0), spearman = add_null_hypothesis(safe_tidy_htest(spearman, "Spearman correlation"), h0), kendall = add_null_hypothesis(safe_tidy_htest(kendall, "Kendall correlation"), h0)), effect_size = effect, plot = plt, call = match.call(), subclass = "correlation")
   if (length(covariates)) {
     if (chosen == "kendall") stop("Partial correlation supports Pearson or Spearman only.", call. = FALSE)
     pc <- partial_cor(df[[x_nm]], df[[y_nm]], df[covariates], chosen, alpha)

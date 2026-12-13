@@ -12,7 +12,7 @@ testonesample(
   alpha = 0.05,
   plot = TRUE,
   na.rm = TRUE,
-  method = c("auto", "t", "wilcoxon")
+  method = c("t", "wilcoxon", "auto")
 )
 }
 \arguments{
@@ -30,10 +30,9 @@ testonesample(
 
 \item{na.rm}{Logical; remove missing values.}
 
-\item{method}{Primary test. \code{"auto"} (default) picks it from the pre-tests.
-\code{"t"} or \code{"wilcoxon"} fixes it in advance, as a
-pre-specified analysis plan would; the pre-tests are then descriptive
-checks only. The
+\item{method}{Primary test. \code{"t"} (default) or \code{"wilcoxon"} fixes it, and the
+pre-tests are then descriptive checks only. \code{"auto"} picks it from the
+pre-tests (the default before 1.2.0). The
 \code{"auto"} choice can switch from a test of means to a rank test, which
 answers a different question.}
 }

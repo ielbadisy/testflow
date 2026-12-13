@@ -3,7 +3,7 @@
 test_that("auto-choice workflows explain the recommended test with assumption p-values", {
   set.seed(3)
   dat <- data.frame(y = c(rnorm(15), rexp(15) * 5, rnorm(15, 1)), g = factor(rep(c("a", "b", "c"), each = 15)))
-  x <- testgroups(dat, y, g, plot = FALSE)
+  x <- testgroups(dat, y, g, method = "auto", plot = FALSE)
   expect_type(x$recommended$rationale, "character")
   expect_match(x$recommended$rationale, "Shapiro-Wilk", fixed = TRUE)
   expect_match(x$recommended$rationale, "Levene", fixed = TRUE)
@@ -15,17 +15,17 @@ test_that("auto-choice workflows explain the recommended test with assumption p-
   expect_match(y$recommended$rationale, "Shapiro-Wilk", fixed = TRUE)
   expect_match(y$recommended$rationale, "Levene", fixed = TRUE)
 
-  z <- testonesample(data.frame(v = rnorm(20)), v, mu = 0, plot = FALSE)
+  z <- testonesample(data.frame(v = rnorm(20)), v, mu = 0, method = "auto", plot = FALSE)
   expect_match(z$recommended$rationale, "Shapiro-Wilk", fixed = TRUE)
 
-  p <- testpaired(data.frame(b = rnorm(20), a = rnorm(20)), b, a, plot = FALSE)
+  p <- testpaired(data.frame(b = rnorm(20), a = rnorm(20)), b, a, method = "auto", plot = FALSE)
   expect_match(p$recommended$rationale, "differences", fixed = TRUE)
 
-  cc <- testcorrelation(data.frame(u = rnorm(30), w = rnorm(30)), u, w, plot = FALSE)
+  cc <- testcorrelation(data.frame(u = rnorm(30), w = rnorm(30)), u, w, method = "auto", plot = FALSE)
   expect_match(cc$recommended$rationale, "Shapiro-Wilk", fixed = TRUE)
 
   long <- data.frame(id = factor(rep(1:12, 3)), time = factor(rep(c("t1", "t2", "t3"), each = 12)), y = rnorm(36))
-  r <- testrepeatedlong(long, y, time, id, plot = FALSE)
+  r <- testrepeatedlong(long, y, time, id, method = "auto", plot = FALSE)
   expect_match(r$recommended$rationale, "Shapiro-Wilk", fixed = TRUE)
 })
 

@@ -18,7 +18,7 @@ testrepeatedlong(
   legendtitle,
   posthoc = c("auto", "t", "wilcoxon", "nemenyi", "conover", "none"),
   p.adjust.method = "BH",
-  method = c("auto", "anova", "friedman")
+  method = c("anova", "friedman", "auto")
 )
 }
 \arguments{
@@ -59,9 +59,9 @@ use the subjects with every measure.}
 for the \code{"t"}, \code{"wilcoxon"} and \code{"conover"} post hoc tests (Nemenyi
 carries its own studentized-range adjustment).}
 
-\item{method}{Primary test. \code{"auto"} (default) picks it from the normality
-pre-tests. \code{"anova"} (repeated-measures ANOVA) or \code{"friedman"} fixes it in
-advance, and the pre-tests are then descriptive only.}
+\item{method}{Primary test. \code{"anova"} (default, repeated-measures ANOVA) or
+\code{"friedman"} fixes it, and the pre-tests are then descriptive checks only.
+\code{"auto"} picks it from the normality pre-tests (the default before 1.2.0).}
 }
 \value{
 A \code{testflow} object with class \code{testflow_repeated}. The object is a

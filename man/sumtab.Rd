@@ -15,7 +15,7 @@ sumtab(
   fisher_threshold = 5,
   na.rm = TRUE,
   smd = FALSE,
-  method = c("auto", "welch", "student", "wilcoxon")
+  method = c("welch", "student", "wilcoxon", "auto")
 )
 }
 \arguments{
@@ -47,13 +47,12 @@ variables use the multinomial SMD of Yang and Dalton (2012),
 \eqn{\sqrt{T^\top S^{-1} T}}. Both match \code{tableone::ExtractSmd()}.
 Default \code{FALSE}.}
 
-\item{method}{Test for the numeric variables. \code{"auto"} (default) picks it
-per variable from normality and Levene pre-tests, so the rows of one table
-can mix tests of means and rank tests. \code{"welch"} (Welch t-test or Welch
-ANOVA), \code{"student"} (Student t-test or one-way ANOVA) or \code{"wilcoxon"}
-(Wilcoxon rank-sum or Kruskal-Wallis) fixes the same test for every
-numeric variable. \code{\link[=testtwogroups]{testtwogroups()}} defaults to \code{"welch"}, so use
-\code{method = "welch"} here to get the same p-values.}
+\item{method}{Test for the numeric variables. \code{"welch"} (default, Welch
+t-test or Welch ANOVA), \code{"student"} (Student t-test or one-way ANOVA) or
+\code{"wilcoxon"} (Wilcoxon rank-sum or Kruskal-Wallis) fixes the same test for
+every numeric variable. \code{"auto"} (the default before 1.2.0) picks it per
+variable from normality and Levene pre-tests, so the rows of one table can
+mix tests of means and rank tests.}
 }
 \value{
 A basetable with one row per numeric variable and one row per
@@ -75,5 +74,5 @@ below \code{fisher_threshold}, in which case Fisher's exact test is used.
 \examples{
 dat <- makecardiodata(80, seed = 1)
 sumtab(~ age + sex | treatment, dat, p_value = TRUE)
-sumtab(~ age + sex | treatment, dat, p_value = TRUE, method = "welch")
+sumtab(~ age + sex | treatment, dat, p_value = TRUE, method = "wilcoxon")
 }

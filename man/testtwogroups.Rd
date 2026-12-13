@@ -31,7 +31,7 @@ testtwogroups(
 \item{na.rm}{Logical; remove missing values.}
 
 \item{method}{Primary test. \code{"welch"} (default), \code{"student"},
-\code{"wilcoxon"} or \code{"brunnermunzel"} fixes it in advance, as a pre-specified analysis plan would;
+\code{"wilcoxon"} or \code{"brunnermunzel"} fixes it;
 the pre-tests are still reported as descriptive checks. \code{"auto"} (the
 default before 1.1.15) picks the test from the normality and Levene
 pre-tests. The

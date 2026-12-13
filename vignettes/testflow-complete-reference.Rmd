@@ -63,11 +63,23 @@ with the given degrees of freedom.
 
 ## How test selection works
 
-Most `test_*()` functions run assumption checks first and use them to pick
-among two or three candidate tests (the *recommended* test), while still
-computing and reporting every candidate under `alternative_tests` so you can
-compare. The decision rules (`R/recommend.R`) are simple and deliberately
-transparent:
+The test follows from the question, not from the data. Each function has a
+fixed default, and `method` fixes another test. The assumption checks are
+reported as a description of the data, and every candidate test is under
+`alternative_tests` so you can compare.
+
+| Function | Default | Other fixed tests |
+|---|---|---|
+| `testonesample()`, `testpaired()` | t-test | `"wilcoxon"` |
+| `testtwogroups()` | Welch t-test | `"student"`, `"wilcoxon"`, `"brunnermunzel"` |
+| `testgroups()` | Welch ANOVA | `"anova"`, `"kruskal"` |
+| `testrepeated()`, `testrepeatedlong()` | Repeated-measures ANOVA | `"friedman"` |
+| `testcorrelation()` | Pearson | `"spearman"`, `"kendall"` |
+| `sumtab()` | Welch t-test or Welch ANOVA | `"student"`, `"wilcoxon"` |
+
+With `method = "auto"` the assumption checks choose the test. This can change
+the question, for example from means to ranks, so the report names the null
+hypothesis of the test that was run. The decision rules (`R/recommend.R`) are:
 
 | Workflow | Normal? & equal variance? | Normal only | Neither |
 |---|---|---|---|
@@ -108,7 +120,7 @@ sumtab(~ age + sbp_3m + ldl | treatment, data = cardio)
 `testflow` runs a small set of standardized assumption checks and reports
 them in every object's `$assumptions` field, each with a `status`
 (`acceptable`/`not acceptable`/`warning`/`not applicable`/`assumed`/`not
-checked`) driving the recommended-test logic above.
+checked`). They choose the test only with `method = "auto"`.
 
 | Check | Method | Statistic |
 |---|---|---|
@@ -133,7 +145,8 @@ always listed explicitly rather than silently taken for granted.
 # One numerical variable
 
 `testonesample()` compares a numeric sample against a fixed reference
-value \(\mu_0\). The recommended test follows normality of the sample:
+value \(\mu_0\). The default is the one-sample t-test, and
+`method = "wilcoxon"` gives the signed-rank test:
 
 \[
 t = \frac{\bar x - \mu_0}{s_x/\sqrt n} \sim t_{n-1}
@@ -268,9 +281,9 @@ plot(x_factorial)
 # Repeated measurements (numeric)
 
 `testrepeated()` (wide data) and `testrepeatedlong()` (long data) compare
-3 or more repeated numeric measurements on the same subjects, choosing
-between repeated-measures ANOVA and the Friedman test based on within-time
-normality:
+3 or more repeated numeric measurements on the same subjects. The
+default is the repeated-measures ANOVA, and `method = "friedman"` gives the
+Friedman test:
 
 \[
 F = \frac{MS_{time}}{MS_{time \times subject}} \sim F_{k-1,\,(k-1)(n-1)}
@@ -295,7 +308,7 @@ plot(x_repeated)
 ```
 
 `testrepeatedlong()` runs the identical workflow (same formulas, same
-recommendation logic, same plot) starting from long-format data instead of
+defaults, same plot) starting from long-format data instead of
 wide: pass the outcome, the within-subject time/condition column, and the
 subject id column directly, rather than a set of wide columns to pivot.
 
@@ -415,9 +428,9 @@ plot(x_repeated_cat)
 
 # Correlation
 
-`testcorrelation()` tests association between two numeric variables, with
-`method = "auto"` choosing Pearson when both variables pass the normality
-and outlier screens, and Spearman otherwise:
+`testcorrelation()` tests association between two numeric variables. The
+default is Pearson. `method = "auto"` keeps Pearson when both variables pass
+the normality and outlier screens, and takes Spearman otherwise:
 
 \[
 r = \frac{\sum_i(x_i-\bar x)(y_i-\bar y)}{\sqrt{\sum_i(x_i-\bar x)^2}\sqrt{\sum_i(y_i-\bar y)^2}}

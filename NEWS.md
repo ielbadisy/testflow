@@ -1,3 +1,17 @@
+# testflow 1.2.0
+
+* **Changed defaults:** the test is now fixed unless `method = "auto"` is requested. The question decides the test, and the assumption checks describe the data. This completes the change made to `testtwogroups()` in 1.1.15. Results can differ from earlier versions when `method` was not given. Use `method = "auto"` to get the previous behaviour.
+
+  | Function | New default | Old default |
+  |---|---|---|
+  | `testonesample()`, `testpaired()` | `"t"` | `"auto"` |
+  | `testgroups()` | `"welch"` (Welch ANOVA) | `"auto"` |
+  | `testrepeated()`, `testrepeatedlong()` | `"anova"` | `"auto"` |
+  | `testcorrelation()` | `"pearson"` | `"auto"` |
+  | `sumtab()` | `"welch"` | `"auto"` |
+
+* The stored reason of a fixed test reads "Fixed test (method = ...), not chosen from the data". Before, it said "Pre-specified", which the package cannot know.
+
 # testflow 1.1.22
 
 * Bug fix: in `testrepeated()` and `testrepeatedlong()`, the repeated-measures ANOVA and the mixed ANOVA used subjects with missing measures, which gave wrong degrees of freedom and listed terms twice. Every test now uses the subjects with all measures, as the Friedman and post hoc tests already did. The report and the plot say how many subjects that is. Results are unchanged when no measure is missing.

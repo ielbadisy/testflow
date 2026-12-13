@@ -83,7 +83,7 @@ test_that("Friedman Nemenyi and Conover match PMCMRplus, with ties and incomplet
 test_that("repeated posthoc options keep the default and accept p.adjust.method", {
   set.seed(5)
   w <- data.frame(id = 1:25, t1 = rexp(25), t2 = rexp(25, .7), t3 = rexp(25, .5))
-  a <- testrepeated(w, c(t1, t2, t3), id = id, plot = FALSE)$posthoc
+  a <- testrepeated(w, c(t1, t2, t3), id = id, method = "friedman", plot = FALSE)$posthoc
   expect_equal(unique(a$method), "paired Wilcoxon signed-rank test")
   t <- testrepeated(w, c(t1, t2, t3), id = id, posthoc = "t", p.adjust.method = "bonferroni", plot = FALSE)$posthoc
   expect_equal(t$p[1], t.test(w$t2, w$t1, paired = TRUE)$p.value)
