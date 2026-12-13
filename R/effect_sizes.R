@@ -76,7 +76,7 @@ cramers_v <- function(tab, biascorrect = FALSE) {
   .bt(name = "Cramer's V", estimate = v, magnitude = magnitude_cramers_v(v))
 }
 
-rank_biserial_two_groups <- function(data, outcome, group, level = 0.95) {
+rank_biserial_two_groups <- function(data, outcome, group, level = 0.95, quantile = stats::qnorm) {
   groups <- assert_two_groups(data, group)
   x <- data[[outcome]][data[[group]] == groups[1]]; x <- x[!is.na(x)]
   y <- data[[outcome]][data[[group]] == groups[2]]; y <- y[!is.na(y)]
@@ -86,7 +86,7 @@ rank_biserial_two_groups <- function(data, outcome, group, level = 0.95) {
   psi <- outer(x, y, ">") + 0.5 * outer(x, y, "==")
   th <- mean(psi)
   se <- sqrt(stats::var(rowMeans(psi)) / length(x) + stats::var(colMeans(psi)) / length(y))
-  ci <- pmin(1, pmax(0, th + c(-1, 1) * stats::qnorm(1 - (1 - level) / 2) * se))
+  ci <- pmin(1, pmax(0, th + c(-1, 1) * quantile(1 - (1 - level) / 2) * se))
   r <- 2 * th - 1
   ps <- paste0("Probability of superiority P(", groups[1], " > ", groups[2], ")")
   .bt(name = c("Rank-biserial correlation", ps),
