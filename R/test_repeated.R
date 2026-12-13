@@ -10,7 +10,8 @@
 #'   the within-subject test (repeated-measures ANOVA or Friedman).
 #' @param alpha Significance level.
 #' @param plot Logical; include a ggplot object.
-#' @param na.rm Logical; remove missing values.
+#' @param na.rm Logical; remove missing values. All tests use the subjects
+#'   with every measure. Descriptives and the plot use every observed value.
 #' @param times Optional labels for the measures on the plot x axis, one per
 #'   measure in order (for example `0:4` months); the axis is then titled
 #'   "Time". Only the plot changes.
@@ -26,6 +27,9 @@
 #' @param p.adjust.method Multiplicity adjustment passed to [stats::p.adjust()]
 #'   for the `"t"`, `"wilcoxon"` and `"conover"` post hoc tests (Nemenyi
 #'   carries its own studentized-range adjustment).
+#' @param method Primary test. `"auto"` (default) picks it from the normality
+#'   pre-tests. `"anova"` (repeated-measures ANOVA) or `"friedman"` fixes it in
+#'   advance, and the pre-tests are then descriptive only.
 #' @return A `testflow` object with class `testflow_repeated`. The object is a
 #' list containing long-form repeated-measures data, numeric descriptives,
 #' assumption checks, recommended repeated-measures ANOVA or Friedman test,
@@ -89,7 +93,7 @@
 testrepeated <- function(data, measures, id = NULL, between = NULL, alpha = 0.05, plot = TRUE, na.rm = TRUE,
                          times = NULL, xlab, ylab, legendtitle,
                          posthoc = c("auto", "t", "wilcoxon", "nemenyi", "conover", "none"),
-                         p.adjust.method = "BH") {
+                         p.adjust.method = "BH", method = c("auto", "anova", "friedman")) {
   measure_nms <- tidyselect_names(data, {{ measures }})
   warn_if_two_measures_repeated(measure_nms)
   id_nm <- if (missing(id) || is.null(substitute(id))) ".testflow_id" else rlang::as_name(rlang::ensym(id))
@@ -99,7 +103,7 @@ testrepeated <- function(data, measures, id = NULL, between = NULL, alpha = 0.05
   between_nm <- if (is.null(substitute(between))) NULL else rlang::as_name(rlang::ensym(between))
   if (!is.null(times) && length(times) != length(measure_nms)) stop("`times` needs one label per measure.", call. = FALSE)
   out <- repeated_core(long, "value", "time", id_nm, outcome_label = paste(measure_nms, collapse = ", "), display_by_within = TRUE, alpha = alpha, plot = plot, na.rm = na.rm, call = match.call(), between_nm = between_nm,
-                       posthoc = match.arg(posthoc), p.adjust.method = p.adjust.method)
+                       posthoc = match.arg(posthoc), p.adjust.method = p.adjust.method, method = match.arg(method))
   if (!is.null(times) && !is.null(out$plot))
     out$plot <- out$plot + ggplot2::scale_x_discrete(labels = stats::setNames(as.character(times), measure_nms)) +
       ggplot2::labs(x = "Time")
@@ -127,7 +131,8 @@ relabel <- function(p, ...) {
 #'   the within-subject test (repeated-measures ANOVA or Friedman).
 #' @param alpha Significance level.
 #' @param plot Logical; include a ggplot object.
-#' @param na.rm Logical; remove missing values.
+#' @param na.rm Logical; remove missing values. All tests use the subjects
+#'   with every measure. Descriptives and the plot use every observed value.
 #' @param xlab,ylab,legendtitle Optional plot labels for the x axis, the y
 #'   axis and the legend of the `between` groups. Left out, the defaults are
 #'   kept; a character value replaces them; `NULL` removes them.
@@ -140,6 +145,9 @@ relabel <- function(p, ...) {
 #' @param p.adjust.method Multiplicity adjustment passed to [stats::p.adjust()]
 #'   for the `"t"`, `"wilcoxon"` and `"conover"` post hoc tests (Nemenyi
 #'   carries its own studentized-range adjustment).
+#' @param method Primary test. `"auto"` (default) picks it from the normality
+#'   pre-tests. `"anova"` (repeated-measures ANOVA) or `"friedman"` fixes it in
+#'   advance, and the pre-tests are then descriptive only.
 #' @return A `testflow` object with class `testflow_repeated`. The object is a
 #' list containing the cleaned long-format data, numeric descriptives,
 #' assumption checks, recommended repeated-measures ANOVA or Friedman test,
@@ -160,21 +168,21 @@ relabel <- function(p, ...) {
 testrepeatedlong <- function(data, outcome, within, id, between = NULL, alpha = 0.05, plot = TRUE, na.rm = TRUE,
                              xlab, ylab, legendtitle,
                              posthoc = c("auto", "t", "wilcoxon", "nemenyi", "conover", "none"),
-                             p.adjust.method = "BH") {
+                             p.adjust.method = "BH", method = c("auto", "anova", "friedman")) {
   outcome_nm <- rlang::as_name(rlang::ensym(outcome))
   within_nm <- rlang::as_name(rlang::ensym(within))
   id_nm <- rlang::as_name(rlang::ensym(id))
   between_nm <- if (is.null(substitute(between))) NULL else rlang::as_name(rlang::ensym(between))
   out <- repeated_core(data, outcome_nm, within_nm, id_nm, outcome_label = outcome_nm, display_by_within = FALSE,
                        alpha = alpha, plot = plot, na.rm = na.rm, call = match.call(), between_nm = between_nm,
-                       posthoc = match.arg(posthoc), p.adjust.method = p.adjust.method)
+                       posthoc = match.arg(posthoc), p.adjust.method = p.adjust.method, method = match.arg(method))
   out$plot <- relabel(out$plot, if (!missing(xlab)) list(x = xlab), if (!missing(ylab)) list(y = ylab),
                       if (!missing(legendtitle)) list(colour = legendtitle, shape = legendtitle))
   out
 }
 
 repeated_core <- function(data, outcome_nm, within_nm, id_nm, outcome_label = NULL, display_by_within = FALSE, alpha = 0.05, plot = TRUE, na.rm = TRUE, call = NULL, between_nm = NULL,
-                          posthoc = "auto", p.adjust.method = "BH") {
+                          posthoc = "auto", p.adjust.method = "BH", method = "auto") {
   if (is.null(outcome_label)) outcome_label <- outcome_nm
   df <- drop_missing(data, c(outcome_nm, within_nm, id_nm, between_nm), na.rm = na.rm)
   # aov()'s Error(id/within) requires id to be a factor to build the correct
@@ -199,15 +207,18 @@ repeated_core <- function(data, outcome_nm, within_nm, id_nm, outcome_label = NU
   measure_nms <- setdiff(names(wide), id_nm)
   cc <- stats::complete.cases(wide[, measure_nms, drop = FALSE])
   complete <- wide[cc, measure_nms, drop = FALSE]
+  dfc <- droplevels(df[df[[id_nm]] %in% wide[[id_nm]][cc], , drop = FALSE]) # every test uses the same subjects
+  dropped <- if (all(cc)) "" else paste0(sum(cc), " of ", length(cc), " subjects with every measure")
   sphericity <- check_sphericity(as.matrix(complete), alpha)
   friedman <- stats::friedman.test(as.matrix(complete))
   eps <- sphericity_eps(as.matrix(complete))
-  anova <- add_eps(repeated_anova_test(df, outcome_nm, within_nm, id_nm), eps)
+  anova <- add_eps(repeated_anova_test(dfc, outcome_nm, within_nm, id_nm), eps)
   if (ncol(complete) > 2) {
     sphericity$details <- paste0("Greenhouse-Geisser epsilon = ", format_stat(eps[["gg"]]),
                                  "; Huynh-Feldt epsilon = ", format_stat(eps[["hf"]]))
   }
-  recommendation <- if (all(normality$status == "acceptable")) "Repeated-measures ANOVA" else "Friedman test"
+  rule <- if (method != "auto") method else if (all(normality$status == "acceptable")) "anova" else "friedman"
+  recommendation <- c(anova = "Repeated-measures ANOVA", friedman = "Friedman test")[[rule]]
   h0 <- h0_mean_equal(outcome_label, within_nm); h0_rank <- h0_rank_equal(outcome_label, within_nm)
   primary <- if (recommendation == "Friedman test") {
     add_null_hypothesis(safe_tidy_htest(friedman, "Friedman test"), h0_rank)
@@ -217,7 +228,7 @@ repeated_core <- function(data, outcome_nm, within_nm, id_nm, outcome_label = NU
   effect <- if (recommendation == "Friedman test") {
     friedman_effect_size(friedman, n = nrow(complete), k = length(measure_nms))
   } else {
-    repeated_eta_squared(df, outcome_nm, within_nm, id_nm)
+    repeated_eta_squared(dfc, outcome_nm, within_nm, id_nm)
   }
   if (posthoc == "auto") posthoc <- if (recommendation == "Friedman test") "wilcoxon" else "t"
   posthoc_tests <- switch(posthoc, none = NULL,
@@ -226,19 +237,20 @@ repeated_core <- function(data, outcome_nm, within_nm, id_nm, outcome_label = NU
   alt <- list(anova = add_null_hypothesis(anova, h0), friedman = add_null_hypothesis(safe_tidy_htest(friedman, "Friedman test"), h0_rank))
   if (!is.null(between_nm)) {
     bw <- df[[between_nm]][match(wide[[id_nm]][cc], df[[id_nm]])]
-    alt$mixed_anova <- mixed_anova_test(df, outcome_nm, within_nm, id_nm, between_nm)
+    alt$mixed_anova <- mixed_anova_test(dfc, outcome_nm, within_nm, id_nm, between_nm)
     m <- alt$mixed_anova
     eb <- sphericity_eps(as.matrix(complete), bw)
     alt$mixed_anova <- add_eps(m, eb, df2 = m$den.df, rows = m$term != between_nm)
   }
   plt <- if (plot) {
-    sub <- if (is.null(between_nm)) plot_subtitle(recommendation, primary[1, ]) else termp("Mixed ANOVA", alt$mixed_anova)
+    sub <- if (is.null(between_nm)) plot_subtitle(recommendation, primary[1, ]) else termp("Mixed ANOVA", transform(alt$mixed_anova, p.value = ifelse(is.na(p.gg), p.value, p.gg)))
     lab <- if (display_by_within) c("Measurement", "Value") else c(within_nm, outcome_nm)
     profile_plot(df, outcome_nm, within_nm, between_nm, id_nm, subtitle = sub, xlab = lab[1], ylab = lab[2],
-                 caption = "Faint lines: subjects; bold: mean and 95% CI.")
+                 caption = paste0("Faint lines: subjects; bold: mean and 95% CI.",
+                                  if (!is.null(between_nm) && ncol(complete) > 2) " Greenhouse-Geisser p values.", if (nzchar(dropped)) paste0("\nTests: ", dropped, ".")))
   } else NULL
-  out <- new_testflow("repeated", "repeated numeric measurements", outcome_label, within_nm, id_nm, df, descriptives_numeric(df, outcome_nm, within_nm), assumption_checks(check_independence_note("Repeated measurements from the same subjects are assumed by design."), normality, sphericity), list(test = recommendation, rationale = recommend_rationale(recommendation, normality, alpha = alpha)), primary, alt, posthoc = posthoc_tests, effect_size = effect, plot = plt, call = call, subclass = "repeated")
-  out$interpretation <- make_report(out, alpha)
+  out <- new_testflow("repeated", "repeated numeric measurements", outcome_label, within_nm, id_nm, df, descriptives_numeric(df, outcome_nm, within_nm), assumption_checks(check_independence_note("Repeated measurements from the same subjects are assumed by design."), normality, sphericity), list(test = recommendation, rationale = if (method == "auto") recommend_rationale(recommendation, normality, alpha = alpha) else fixed_rationale(method)), primary, alt, posthoc = posthoc_tests, effect_size = effect, plot = plt, call = call, subclass = "repeated")
+  out$interpretation <- paste0(make_report(out, alpha), if (nzchar(dropped)) paste0(" The tests use the ", dropped, "."))
   if (recommendation == "Repeated-measures ANOVA" && ncol(complete) > 2) {
     out$interpretation <- paste0(
       out$interpretation, " Sphericity corrections: Greenhouse-Geisser epsilon = ", format_stat(eps[["gg"]]),
@@ -250,7 +262,8 @@ repeated_core <- function(data, outcome_nm, within_nm, id_nm, outcome_label = NU
     m <- alt$mixed_anova
     out$interpretation <- paste0(
       out$interpretation, " Mixed (split-plot) ANOVA with between-subject factor ", between_nm, ": ",
-      paste0(m$term, ": ", mapply(function(s, a, b) stat_text("F", s, c(a, b)), m$statistic, m$parameter, m$den.df), ", ", pstr(m$p.value), collapse = "; "),
+      paste0(m$term, ": ", mapply(function(s, a, b) stat_text("F", s, c(a, b)), m$statistic, m$parameter, m$den.df), ", ", pstr(m$p.value),
+                                  ifelse(is.na(m$p.gg) | ncol(complete) < 3, "", paste0(" (", pstr(m$p.gg), " with the Greenhouse-Geisser correction)")), collapse = "; "),
       "."
     )
   }

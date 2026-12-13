@@ -17,7 +17,8 @@ testrepeated(
   ylab,
   legendtitle,
   posthoc = c("auto", "t", "wilcoxon", "nemenyi", "conover", "none"),
-  p.adjust.method = "BH"
+  p.adjust.method = "BH",
+  method = c("auto", "anova", "friedman")
 )
 }
 \arguments{
@@ -38,7 +39,8 @@ the within-subject test (repeated-measures ANOVA or Friedman).}
 
 \item{plot}{Logical; include a ggplot object.}
 
-\item{na.rm}{Logical; remove missing values.}
+\item{na.rm}{Logical; remove missing values. All tests use the subjects
+with every measure. Descriptives and the plot use every observed value.}
 
 \item{times}{Optional labels for the measures on the plot x axis, one per
 measure in order (for example \code{0:4} months); the axis is then titled
@@ -58,6 +60,10 @@ use the subjects with every measure.}
 \item{p.adjust.method}{Multiplicity adjustment passed to \code{\link[stats:p.adjust]{stats::p.adjust()}}
 for the \code{"t"}, \code{"wilcoxon"} and \code{"conover"} post hoc tests (Nemenyi
 carries its own studentized-range adjustment).}
+
+\item{method}{Primary test. \code{"auto"} (default) picks it from the normality
+pre-tests. \code{"anova"} (repeated-measures ANOVA) or \code{"friedman"} fixes it in
+advance, and the pre-tests are then descriptive only.}
 }
 \value{
 A \code{testflow} object with class \code{testflow_repeated}. The object is a
