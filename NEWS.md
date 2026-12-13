@@ -1,3 +1,9 @@
+# testflow 1.1.15
+
+* **Changed default:** `testtwogroups()` now runs Welch's t test unless told otherwise (`method = "welch"`). Before, the test was picked from normality and variance pre-tests, which could switch from a comparison of means to a rank test. Use `method = "auto"` to get the previous behaviour.
+* `testgroups()` gains `method = c("auto", "anova", "welch", "kruskal")`, and `testpaired()` and `testonesample()` gain `method = c("auto", "t", "wilcoxon")`, to fix the primary test in advance. The default stays `"auto"`.
+* Bug fix: the null hypothesis printed for rank tests (Wilcoxon, Kruskal-Wallis, Friedman) said "the population mean or location is equal". It now states the null these tests use: the same distribution in every group, or a distribution symmetric about the reference value. Tests of means now say "mean".
+
 # testflow 1.1.13
 
 * `testgroups()` gains `posthoc = "conover"` (Conover-Iman test on pooled ranks, t with N - k df, any `p.adjust.method`) and `posthoc = "dscf"` (Dwass-Steel-Critchlow-Fligner test, pairwise re-ranking, studentized-range p, Hodges-Lehmann shift as estimate). Both correct for ties. Formulas in `?testgroups`.

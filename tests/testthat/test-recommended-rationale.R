@@ -11,7 +11,7 @@ test_that("auto-choice workflows explain the recommended test with assumption p-
 
   d2 <- dat[dat$g != "c", ]
   d2$g <- droplevels(d2$g)
-  y <- testtwogroups(d2, y, g, plot = FALSE)
+  y <- testtwogroups(d2, y, g, method = "auto", plot = FALSE)
   expect_match(y$recommended$rationale, "Shapiro-Wilk", fixed = TRUE)
   expect_match(y$recommended$rationale, "Levene", fixed = TRUE)
 

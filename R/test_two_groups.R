@@ -6,12 +6,13 @@
 #' @param alpha Significance level.
 #' @param plot Logical; include a ggplot object.
 #' @param na.rm Logical; remove missing values.
-#' @param method `"auto"` (default) picks the test from the normality and
-#'   Levene pre-tests. `"welch"`, `"student"` or `"wilcoxon"` fixes the
-#'   primary test in advance, as a pre-specified analysis plan would; the
-#'   pre-tests are still reported as descriptive checks. Many statisticians
-#'   advise against the two-step pre-test approach and prefer Welch's t test
-#'   by default.
+#' @param method Primary test. `"welch"` (default), `"student"` or
+#'   `"wilcoxon"` fixes it in advance, as a pre-specified analysis plan would;
+#'   the pre-tests are still reported as descriptive checks. `"auto"` (the
+#'   default before 1.1.15) picks the test from the normality and Levene
+#'   pre-tests. The
+#'   `"auto"` choice can switch from a test of means to a rank test, which
+#'   answers a different question.
 #' @return A `testflow` object with class `testflow_two_groups`. The object is
 #' a list containing the cleaned data, descriptive statistics by group,
 #' assumption checks, recommended test, primary test result with null
@@ -35,7 +36,7 @@ testtwogroups <- function(
   alpha = 0.05,
   plot = TRUE,
   na.rm = TRUE,
-  method = c("auto", "welch", "student", "wilcoxon")
+  method = c("welch", "auto", "student", "wilcoxon")
 ) {
   alternative <- match.arg(alternative)
   method <- match.arg(method)
@@ -59,7 +60,7 @@ testtwogroups <- function(
     student = "Student independent t-test",
     wilcoxon = "Wilcoxon rank-sum test"
   )
-  rationale <- if (method == "auto") recommend_rationale(recommendation, normality, levene, alpha) else paste0("Pre-specified by the user (method = \"", method, "\"); pre-tests are descriptive only.")
+  rationale <- if (method == "auto") recommend_rationale(recommendation, normality, levene, alpha) else fixed_rationale(method)
   formula <- tf_formula(outcome_nm, group_nm)
 
   student <- stats::t.test(formula, data = df, var.equal = TRUE, alternative = alternative)
@@ -72,7 +73,9 @@ testtwogroups <- function(
     "Wilcoxon rank-sum test" = wilcox
   )
   effect <- if (recommendation == "Wilcoxon rank-sum test") rank_biserial_two_groups(df, outcome_nm, group_nm) else cohens_d_independent(df, outcome_nm, group_nm)
-  primary_tidy <- add_null_hypothesis(safe_tidy_htest(primary, recommendation), h0_mean_equal(outcome_nm, group_nm))
+  h0 <- h0_mean_equal(outcome_nm, group_nm); h0_rank <- h0_rank_equal(outcome_nm, group_nm)
+  primary_tidy <- add_null_hypothesis(safe_tidy_htest(primary, recommendation),
+                                      if (recommendation == "Wilcoxon rank-sum test") h0_rank else h0)
   plt <- if (plot) make_plot("two_groups", df, outcome_nm, group_nm, recommendation, primary, effect) else NULL
 
   x <- new_testflow(
@@ -86,9 +89,9 @@ testtwogroups <- function(
     recommended = list(test = recommendation, rationale = rationale),
     primary_test = primary_tidy,
     alternative_tests = list(
-      student_t_test = add_null_hypothesis(safe_tidy_htest(student, "Student independent t-test"), h0_mean_equal(outcome_nm, group_nm)),
-      welch_t_test = add_null_hypothesis(safe_tidy_htest(welch, "Welch t-test"), h0_mean_equal(outcome_nm, group_nm)),
-      wilcox = add_null_hypothesis(safe_tidy_htest(wilcox, "Wilcoxon rank-sum test"), h0_mean_equal(outcome_nm, group_nm))
+      student_t_test = add_null_hypothesis(safe_tidy_htest(student, "Student independent t-test"), h0),
+      welch_t_test = add_null_hypothesis(safe_tidy_htest(welch, "Welch t-test"), h0),
+      wilcox = add_null_hypothesis(safe_tidy_htest(wilcox, "Wilcoxon rank-sum test"), h0_rank)
     ),
     effect_size = effect,
     plot = plt,

@@ -208,9 +208,9 @@ repeated_core <- function(data, outcome_nm, within_nm, id_nm, outcome_label = NU
                                  "; Huynh-Feldt epsilon = ", format_stat(eps[["hf"]]))
   }
   recommendation <- if (all(normality$status == "acceptable")) "Repeated-measures ANOVA" else "Friedman test"
-  h0 <- h0_mean_equal(outcome_label, within_nm)
+  h0 <- h0_mean_equal(outcome_label, within_nm); h0_rank <- h0_rank_equal(outcome_label, within_nm)
   primary <- if (recommendation == "Friedman test") {
-    add_null_hypothesis(safe_tidy_htest(friedman, "Friedman test"), h0)
+    add_null_hypothesis(safe_tidy_htest(friedman, "Friedman test"), h0_rank)
   } else {
     add_null_hypothesis(anova, h0)
   }
@@ -223,7 +223,7 @@ repeated_core <- function(data, outcome_nm, within_nm, id_nm, outcome_label = NU
   posthoc_tests <- switch(posthoc, none = NULL,
     t = , wilcoxon = paired_posthoc_numeric(complete, c(t = "t", wilcoxon = "wilcox")[[posthoc]], p.adjust.method),
     friedman_pairs(complete, posthoc, p.adjust.method))
-  alt <- list(anova = add_null_hypothesis(anova, h0), friedman = add_null_hypothesis(safe_tidy_htest(friedman, "Friedman test"), h0))
+  alt <- list(anova = add_null_hypothesis(anova, h0), friedman = add_null_hypothesis(safe_tidy_htest(friedman, "Friedman test"), h0_rank))
   if (!is.null(between_nm)) {
     bw <- df[[between_nm]][match(wide[[id_nm]][cc], df[[id_nm]])]
     alt$mixed_anova <- mixed_anova_test(df, outcome_nm, within_nm, id_nm, between_nm)
