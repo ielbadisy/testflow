@@ -9,6 +9,12 @@
 #' @param group Optional name of a grouping column (for example the trial
 #'   arm). The plot is then faceted by group, with the mean and 95% CI per
 #'   group; the tests stay on all pairs. Default `NULL` (one panel).
+#' @param method Primary test. `"auto"` (default) picks it from the pre-tests.
+#'   `"t"` or `"wilcoxon"` fixes it in advance, as a
+#'   pre-specified analysis plan would; the pre-tests are then descriptive
+#'   checks only. The
+#'   `"auto"` choice can switch from a test of means to a rank test, which
+#'   answers a different question.
 #' @return A `testflow` object with class `testflow_paired`. The object is a
 #' list containing the cleaned paired data, paired difference, descriptive
 #' statistics, assumption checks, recommended paired test, primary test result
@@ -21,7 +27,8 @@
 #' non-zero |after - before|), the effect size that matches that test.
 #' @export
 testpaired <- function(formula, data, after = NULL, alternative = c("two.sided", "less", "greater"), alpha = 0.05, plot = TRUE, na.rm = TRUE,
-                       group = NULL) {
+                       group = NULL, method = c("auto", "t", "wilcoxon")) {
+  method <- match.arg(method)
   alternative <- match.arg(alternative)
   first_expr <- tf_formula_arg(substitute(formula), parent.frame())
   second_expr <- tf_formula_arg(substitute(data), parent.frame())
@@ -45,7 +52,7 @@ testpaired <- function(formula, data, after = NULL, alternative = c("two.sided",
   symmetry <- check_symmetry(df$diff, alpha)
   symmetry$name <- "Symmetry of paired differences"
   outliers <- check_outliers(df$diff)
-  recommendation <- recommend_paired(normality)
+  recommendation <- switch(method, auto = recommend_paired(normality), t = "Paired t-test", wilcoxon = "Wilcoxon signed-rank test")
   ttest <- stats::t.test(df[[after_nm]], df[[before_nm]], paired = TRUE, alternative = alternative)
   wilcox <- stats::wilcox.test(df[[after_nm]], df[[before_nm]], paired = TRUE, alternative = alternative, exact = FALSE, conf.int = TRUE)
   signs <- stats::binom.test(sum(df$diff > 0), sum(df$diff != 0), p = 0.5, alternative = alternative)
@@ -58,8 +65,9 @@ testpaired <- function(formula, data, after = NULL, alternative = c("two.sided",
   long$time <- factor(long$time, c(before_nm, after_nm))
   plt <- if (plot) make_plot("paired", long, paste(after_nm, "-", before_nm), recommended = recommendation, primary = primary, effect = effect,
                               extra = list(group = group)) else NULL
-  h0 <- paste0("H0: the mean or median paired difference (", after_nm, " - ", before_nm, ") equals 0.")
-  out <- new_testflow("paired", "paired measurements", paste(after_nm, "-", before_nm), id = "row_id", data = df, descriptives = descriptives_numeric(df, c(before_nm, after_nm, "diff")), assumptions = assumption_checks(check_independence_note("Paired observations from the same subjects are assumed by design."), normality, symmetry, outliers), recommended = list(test = recommendation, rationale = recommend_rationale(recommendation, normality, alpha = alpha, subject = "the paired differences")), primary_test = add_null_hypothesis(safe_tidy_htest(primary, recommendation), h0), alternative_tests = list(paired_t_test = add_null_hypothesis(safe_tidy_htest(ttest, "Paired t-test"), h0), wilcox = add_null_hypothesis(safe_tidy_htest(wilcox, "Wilcoxon signed-rank test"), h0), sign = add_null_hypothesis(safe_tidy_htest(signs, "Sign test"), "H0: positive and negative paired differences are equally likely.")), effect_size = effect, plot = plt, call = match.call(), subclass = "paired")
+  h0 <- paste0("H0: the mean paired difference (", after_nm, " - ", before_nm, ") equals 0.")
+  h0_rank <- paste0("H0: the paired differences (", after_nm, " - ", before_nm, ") are symmetric about 0 (rank test, not a test of the mean).")
+  out <- new_testflow("paired", "paired measurements", paste(after_nm, "-", before_nm), id = "row_id", data = df, descriptives = descriptives_numeric(df, c(before_nm, after_nm, "diff")), assumptions = assumption_checks(check_independence_note("Paired observations from the same subjects are assumed by design."), normality, symmetry, outliers), recommended = list(test = recommendation, rationale = if (method == "auto") recommend_rationale(recommendation, normality, alpha = alpha, subject = "the paired differences") else fixed_rationale(method)), primary_test = add_null_hypothesis(safe_tidy_htest(primary, recommendation), if (recommendation == "Paired t-test") h0 else h0_rank), alternative_tests = list(paired_t_test = add_null_hypothesis(safe_tidy_htest(ttest, "Paired t-test"), h0), wilcox = add_null_hypothesis(safe_tidy_htest(wilcox, "Wilcoxon signed-rank test"), h0_rank), sign = add_null_hypothesis(safe_tidy_htest(signs, "Sign test"), "H0: positive and negative paired differences are equally likely.")), effect_size = effect, plot = plt, call = match.call(), subclass = "paired")
   out$interpretation <- make_report(out, alpha)
   out
 }

@@ -12,7 +12,8 @@ testpaired(
   alpha = 0.05,
   plot = TRUE,
   na.rm = TRUE,
-  group = NULL
+  group = NULL,
+  method = c("auto", "t", "wilcoxon")
 )
 }
 \arguments{
@@ -33,6 +34,13 @@ testpaired(
 \item{group}{Optional name of a grouping column (for example the trial
 arm). The plot is then faceted by group, with the mean and 95\% CI per
 group; the tests stay on all pairs. Default \code{NULL} (one panel).}
+
+\item{method}{Primary test. \code{"auto"} (default) picks it from the pre-tests.
+\code{"t"} or \code{"wilcoxon"} fixes it in advance, as a
+pre-specified analysis plan would; the pre-tests are then descriptive
+checks only. The
+\code{"auto"} choice can switch from a test of means to a rank test, which
+answers a different question.}
 }
 \value{
 A \code{testflow} object with class \code{testflow_paired}. The object is a

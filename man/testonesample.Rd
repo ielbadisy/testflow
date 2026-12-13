@@ -11,7 +11,8 @@ testonesample(
   alternative = c("two.sided", "less", "greater"),
   alpha = 0.05,
   plot = TRUE,
-  na.rm = TRUE
+  na.rm = TRUE,
+  method = c("auto", "t", "wilcoxon")
 )
 }
 \arguments{
@@ -28,6 +29,13 @@ testonesample(
 \item{plot}{Logical; include a ggplot object.}
 
 \item{na.rm}{Logical; remove missing values.}
+
+\item{method}{Primary test. \code{"auto"} (default) picks it from the pre-tests.
+\code{"t"} or \code{"wilcoxon"} fixes it in advance, as a
+pre-specified analysis plan would; the pre-tests are then descriptive
+checks only. The
+\code{"auto"} choice can switch from a test of means to a rank test, which
+answers a different question.}
 }
 \value{
 A \code{testflow} object with class \code{testflow_one_sample}. The object is
