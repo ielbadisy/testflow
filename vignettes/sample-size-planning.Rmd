@@ -378,6 +378,47 @@ available via `method = "normal_approx"`; the two agree closely near
 \(GMR=1\) but can diverge further away from it. `design = "parallel"` uses
 `cv_between` in place of `cv_within` and respects the `allocation` ratio.
 
+`powerbioequivalence()` gives the TOST power at a given total size, for
+checking a planned size or drawing a power table. The default
+`method = "exact"` integrates Owen's Q (as `PowerTOST::power.TOST()`);
+`method = "nct"` is the noncentral-t approximation used in the search
+above:
+
+```{r}
+powerbioequivalence(n = c(24, 36, 48), gmr = 0.95, cv_within = 0.30)
+powerbioequivalence(n = 100, design = "parallel", gmr = 0.95, cv_between = 0.40)
+```
+
+## Group sequential designs
+
+`samplesizesequential()` turns a fixed design into a group sequential one
+with `k` analyses. It computes the z boundaries by the recursive numerical
+integration of Armitage, McPherson and Rowe, the inflation factor
+\(n_{max}/n_{fixed}\), and, given the fixed-design size `n_fixed` (a number
+or a `samplesize*()` result), the maximum and expected sample sizes:
+
+```{r}
+fixed_ss <- samplesizecontinuous(delta = 0.5, sd = 1, power = 0.90)
+seq_ss <- samplesizesequential(k = 3, boundary = "ldobf", n_fixed = fixed_ss)
+seq_ss
+```
+
+`boundary` is `"obf"` or `"pocock"` (classical bounds) or `"ldobf"` or
+`"ldpocock"` (Lan-DeMets alpha spending). One-sided designs can add a
+futility bound from Hwang-Shih-DeCani beta spending (`futility = gamma`).
+It is non-binding by default: the efficacy bounds ignore it, so alpha is
+kept even if the trial continues past a futility crossing.
+`binding = TRUE` lets the efficacy bounds count on futility stopping,
+which lowers them and the maximum size:
+
+```{r}
+samplesizesequential(k = 3, alternative = "one.sided", alpha = 0.025, boundary = "ldobf",
+                     futility = -2, binding = TRUE, n_fixed = 170)
+```
+
+Bounds and inflation factors agree with `gsDesign::gsDesign()`
+(`test.type` 1, 2, 3 and 4) in the package tests.
+
 ## Precision-based sample size
 
 `samplesizeprecision()` sizes a study to a target confidence-interval
@@ -547,6 +588,7 @@ as.data.frame(paired_ss)
 | Ordinal | parallel | superiority | Noether approximation |
 | Bioequivalence | crossover, parallel | equivalence (TOST) | iterative TOST or normal approximation, log scale |
 | Precision | one-sample, two-sample, log-OR | CI half-width (no power/objective) | continuous and binary CI-width formulas |
+| Group sequential | any (normal test statistic) | superiority, one- or two-sided, optional binding or non-binding futility | O'Brien-Fleming, Pocock, Lan-DeMets spending; recursive numerical integration |
 
 `samplesizeclusteradjust()` and `samplesizeadjustdropout()` are
 post-processing helpers that adjust an already-computed sample size rather
@@ -561,3 +603,16 @@ Phillips KF. Power of the two one-sided tests procedure in bioequivalence.
 
 Donner A, Klar N. *Design and Analysis of Cluster Randomization Trials in
 Health Research*. Arnold; 2000.
+
+Owen DB. A special case of a bivariate non-central t-distribution.
+*Biometrika*. 1965;52(3/4):437-446.
+
+Armitage P, McPherson CK, Rowe BC. Repeated significance tests on
+accumulating data. *Journal of the Royal Statistical Society, Series A*.
+1969;132(2):235-244.
+
+Lan KKG, DeMets DL. Discrete sequential boundaries for clinical trials.
+*Biometrika*. 1983;70(3):659-663.
+
+Jennison C, Turnbull BW. *Group Sequential Methods with Applications to
+Clinical Trials*. Chapman & Hall/CRC; 2000.

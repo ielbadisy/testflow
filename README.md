@@ -286,21 +286,24 @@ samplesizebinary()
 samplesizesurvival()
 samplesizeordinal()
 samplesizebioequivalence()
+powerbioequivalence()
 samplesizeprecision()
 samplesizeadjustdropout()
 samplesizeclusteradjust()
+samplesizesequential()
 ```
 
 Supported planning settings:
 
-| Endpoint       | Supported design(s)                        | Supported objective(s)                    | Formula family                                                                         |
-|----------------|--------------------------------------------|-------------------------------------------|----------------------------------------------------------------------------------------|
-| Continuous     | parallel, paired, repeated(2+ time points) | superiority, non-inferiority, equivalence | normal-approximation formulas for mean difference and repeated-measures approximations |
-| Binary         | parallel, paired, repeated(2 time points)  | superiority, non-inferiority, equivalence | risk-difference planning and discordant-pair planning                                  |
-| Survival       | parallel                                   | superiority, non-inferiority, equivalence | event-based proportional hazards planning, optional uniform-accrual adjustment         |
-| Ordinal        | parallel                                   | superiority                               | Noether approximation                                                                  |
-| Bioequivalence | crossover, parallel                        | equivalence (TOST)                        | iterative TOST or normal approximation, log scale                                      |
-| Precision      | one-sample, two-sample, log-OR             | CI half-width (no power/objective)        | continuous and binary CI-width formulas                                                |
+| Endpoint         | Supported design(s)                        | Supported objective(s)                                   | Formula family                                                                         |
+|------------------|--------------------------------------------|----------------------------------------------------------|----------------------------------------------------------------------------------------|
+| Continuous       | parallel, paired, repeated(2+ time points) | superiority, non-inferiority, equivalence                | normal-approximation formulas for mean difference and repeated-measures approximations |
+| Binary           | parallel, paired, repeated(2 time points)  | superiority, non-inferiority, equivalence                | risk-difference planning and discordant-pair planning                                  |
+| Survival         | parallel                                   | superiority, non-inferiority, equivalence                | event-based proportional hazards planning, optional uniform-accrual adjustment         |
+| Ordinal          | parallel                                   | superiority                                              | Noether approximation                                                                  |
+| Bioequivalence   | crossover, parallel                        | equivalence (TOST)                                       | iterative TOST or normal approximation, log scale                                      |
+| Precision        | one-sample, two-sample, log-OR             | CI half-width (no power/objective)                       | continuous and binary CI-width formulas                                                |
+| Group sequential | any (normal test statistic)                | superiority (one- or two-sided), optional futility bound | O'Brien-Fleming, Pocock, Lan-DeMets spending; recursive numerical integration          |
 
 Example:
 
@@ -332,6 +335,14 @@ repeated_ss <- samplesizecontinuous(
 repeated_ss
 plot(repeated_ss)
 plot(repeated_ss, type = "curve")
+
+# Power of a 2x2 crossover bioequivalence study at given sizes
+powerbioequivalence(n = c(24, 36, 48), gmr = 0.95, cv_within = 0.30)
+
+# Three-look group sequential version of a fixed design with n = 170
+seq_ss <- samplesizesequential(k = 3, boundary = "ldobf", n_fixed = 170)
+seq_ss
+plot(seq_ss)
 ```
 
 The formulas and reporting language are based on:
