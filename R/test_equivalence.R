@@ -210,7 +210,7 @@ testequivalence <- function(formula, data, lower, upper, type = c("auto", "means
   out$interpretation <- paste0(
     "The ", out$design, " workflow for ", outcome_nm, " estimated a ", tolower(est_name), " (", diff_lab, ") of ",
     format_stat(est), ", ", format(100 * ci_level), "% CI [", format_stat(ci[1]), ", ", format_stat(ci[2]), "], against the margin ",
-    bounds_txt, " (", method, ", p = ", format_p(p_tost), "). ",
+    bounds_txt, " (", method, ", ", pstr(p_tost), "). ",
     if (conclusion) {
       if (objective == "equivalence") "Equivalence was shown at this margin." else "Non-inferiority was shown at this margin."
     } else {

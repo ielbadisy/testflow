@@ -27,7 +27,7 @@ title_case_method <- function(x) {
 recommend_rationale <- function(test, normality, variance = NULL, alpha = 0.05, subject = NULL, extra = NULL) {
   np <- if ("p_value" %in% names(normality)) normality$p_value else normality$p
   lab <- if ("group" %in% names(normality)) normality$group else sub("^Normality: ", "", normality$name)
-  p_eq <- function(p) ifelse(is.na(p), "p not available", ifelse(grepl("^<", format_p(p)), paste0("p ", format_p(p)), paste0("p = ", format_p(p))))
+  p_eq <- function(p) ifelse(is.na(p), "p not available", pstr(p))
   norm_txt <- paste0(
     "Shapiro-Wilk normality", if (!is.null(subject)) paste0(" of ", subject) else "", " ",
     paste0(p_eq(np), if (length(lab) > 1) paste0(" (", lab, ")") else "", collapse = ", ")

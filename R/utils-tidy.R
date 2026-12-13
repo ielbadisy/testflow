@@ -128,16 +128,16 @@ primary_df <- function(x) {
   if (!is.null(x$primary_test$parameter)) unname(x$primary_test$parameter[[1]]) else NA_real_
 }
 
-# Degrees-of-freedom text for printed/reported results. F tests carry both
-# numerator and denominator df (num.df/den.df, e.g. Welch's ANOVA, whose
-# `parameter` column is NA); other tests carry a single `parameter`.
-primary_df_text <- function(x) {
+# Statistic, df and p of the primary test as text, e.g. "t(33.10) = 1.50, p = .143". F tests carry both
+# df (num.df or parameter, then den.df or df.error); other tests carry a single `parameter`.
+primary_text <- function(x) {
   t <- x$primary_test
-  if (all(c("num.df", "den.df") %in% names(t)) && !is.na(t[["num.df"]][[1]]) && !is.na(t[["den.df"]][[1]])) {
-    return(paste0("df = ", format_stat(unname(t[["num.df"]][[1]])), ", ", format_stat(unname(t[["den.df"]][[1]]))))
-  }
-  df <- primary_df(x)
-  if (is.na(df)) "" else paste0("df = ", format_stat(df))
+  one <- function(nm) if (nm %in% names(t)) unname(t[[nm]][[1]]) else NA_real_
+  stat <- primary_statistic(x)
+  first <- function(...) { v <- c(...); v[!is.na(v)][1] }
+  sym <- stat_symbol(x$recommended$test %||% x$recommended)
+  df <- switch(sym, "F" = c(first(one("num.df"), one("parameter")), first(one("den.df"), one("df.error"))), "t" = , "Q" = , "chi-square" = one("parameter"))
+  paste0(if (!is.na(stat)) paste0(stat_text(sym, stat, df), ", "), pstr(primary_p(x)))
 }
 
 primary_ci <- function(x) {

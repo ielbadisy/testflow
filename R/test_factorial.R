@@ -127,9 +127,7 @@ factorial_terms_text <- function(x, alpha = NULL) {
   t <- x$primary_test
   vapply(seq_len(nrow(t)), function(i) {
     paste0(
-      t$term[i], ": F = ", format_stat(t$statistic[i]),
-      ", df = ", format_stat(t$num.df[i]), ", ", format_stat(t$den.df[i]),
-      ", p = ", format_p(t$p.value[i]),
+      t$term[i], ": ", stat_text("F", t$statistic[i], c(t$num.df[i], t$den.df[i])), ", ", pstr(t$p.value[i]),
       if (!is.na(t$effect_size[i])) paste0(", ", t$effect_size_name[i], " = ", format_stat(t$effect_size[i])) else "",
       if (!is.null(alpha)) ifelse(t$p.value[i] < alpha, " (significant)", " (not significant)") else ""
     )

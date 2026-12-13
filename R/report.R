@@ -34,7 +34,7 @@ make_report <- function(x, alpha = 0.05) {
     return(paste0(
       "The correlation matrix workflow for ", x$outcome %||% "the selected variables",
       " reported pairwise correlations using ", x$recommended$test %||% x$recommended,
-      "; the smallest pairwise p-value was ", format_p(primary_p(x)), ".", effect_text
+      "; the smallest pairwise result was ", pstr(primary_p(x)), ".", effect_text
     ))
   }
 
@@ -54,8 +54,6 @@ make_report <- function(x, alpha = 0.05) {
 
   p <- primary_p(x)
   method <- x$recommended$test %||% x$recommended
-  stat <- primary_statistic(x)
-  df <- primary_df(x)
   effect <- x$effect_size
   effect_text <- if (is.null(effect) || nrow(effect) == 0 || is.na(effect$estimate[1])) {
     ""
@@ -65,7 +63,7 @@ make_report <- function(x, alpha = 0.05) {
     paste0(" The effect size was ", effect$magnitude[1], " (", effect$name[1], " = ", format_stat(effect$estimate[1]), ").")
   }
   ci <- primary_ci(x)
-  ci_text <- if (any(is.na(ci))) "" else paste0(" The 95% confidence interval was [", format_stat(ci[1]), ", ", format_stat(ci[2]), "].")
+  ci_text <- if (any(is.na(ci))) "" else paste0(" The ", primary_ci_level_text(x), " confidence interval was [", format_stat(ci[1]), ", ", format_stat(ci[2]), "].")
   h0 <- primary_h0(x)
   h0_text <- if (is.na(h0)) "" else paste0(" ", h0)
   if (is.na(p)) {
@@ -77,8 +75,6 @@ make_report <- function(x, alpha = 0.05) {
   result <- ifelse(p < alpha, "showed a statistically significant result", "did not show a statistically significant result")
   paste0(
     "The ", x$design, " workflow for ", x$outcome %||% "the outcome",
-    " ", result, " using ", method, ", statistic = ", format_stat(stat),
-    if (nzchar(primary_df_text(x))) paste0(", ", primary_df_text(x)) else "",
-    ", p = ", format_p(p), ".", ci_text, effect_text, h0_text
+    " ", result, " using ", method, ", ", primary_text(x), ".", ci_text, effect_text, h0_text
   )
 }

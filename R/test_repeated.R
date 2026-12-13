@@ -242,15 +242,15 @@ repeated_core <- function(data, outcome_nm, within_nm, id_nm, outcome_label = NU
   if (recommendation == "Repeated-measures ANOVA" && ncol(complete) > 2) {
     out$interpretation <- paste0(
       out$interpretation, " Sphericity corrections: Greenhouse-Geisser epsilon = ", format_stat(eps[["gg"]]),
-      ", p = ", format_p(anova$p.gg), "; Huynh-Feldt epsilon = ", format_stat(eps[["hf"]]),
-      ", p = ", format_p(anova$p.hf), "."
+      ", ", pstr(anova$p.gg), "; Huynh-Feldt epsilon = ", format_stat(eps[["hf"]]),
+      ", ", pstr(anova$p.hf), "."
     )
   }
   if (!is.null(alt$mixed_anova)) {
     m <- alt$mixed_anova
     out$interpretation <- paste0(
       out$interpretation, " Mixed (split-plot) ANOVA with between-subject factor ", between_nm, ": ",
-      paste0(m$term, ": F = ", format_stat(m$statistic), ", df = ", format_stat(m$parameter), ", ", format_stat(m$den.df), ", p = ", format_p(m$p.value), collapse = "; "),
+      paste0(m$term, ": ", mapply(function(s, a, b) stat_text("F", s, c(a, b)), m$statistic, m$parameter, m$den.df), ", ", pstr(m$p.value), collapse = "; "),
       "."
     )
   }
