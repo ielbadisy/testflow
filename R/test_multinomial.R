@@ -50,7 +50,8 @@ testmultinomial <- function(data, outcome, p = NULL, alpha = 0.05, plot = TRUE, 
   })
   pairwise$p.adj <- stats::p.adjust(pairwise$p, method = "BH")
   pairwise$p.adjust.method <- "BH"
-  effect <- .bt(name = "Chi-square goodness-of-fit", estimate = unname(chisq$statistic), magnitude = NA_character_)
+  w <- sqrt(unname(chisq$statistic) / sum(counts))
+  effect <- .bt(name = "Cohen's w", estimate = w, magnitude = magnitude_cramers_v(w))
   plt <- if (plot) {
     pd <- data.frame(level = factor(levels, levels), O = counts, E = expected, r = (counts - expected) / sqrt(expected))
     ggplot2::ggplot(pd, ggplot2::aes(x = .data$level)) +
