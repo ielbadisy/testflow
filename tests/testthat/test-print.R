@@ -156,5 +156,5 @@ test_that("wide repeated workflow prints measure labels", {
 
   expect_true(any(grepl("Outcome: sbp_baseline, sbp_3m, sbp_6m", txt, fixed = TRUE)))
   expect_false(any(grepl("Normality: value", txt, fixed = TRUE)))
-  expect_false(any(grepl("population mean or location of value", txt, fixed = TRUE)))
+  expect_false(any(grepl("population mean of value", txt, fixed = TRUE)))
 })

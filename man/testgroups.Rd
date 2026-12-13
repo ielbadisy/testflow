@@ -13,7 +13,8 @@ testgroups(
     "dscf", "none"),
   plot = TRUE,
   na.rm = TRUE,
-  p.adjust.method = "BH"
+  p.adjust.method = "BH",
+  method = c("auto", "anova", "welch", "kruskal")
 )
 }
 \arguments{
@@ -42,6 +43,13 @@ or \code{"dscf"} (Dwass-Steel-Critchlow-Fligner test) fixes the method;
 \code{\link[stats:p.adjust]{stats::p.adjust()}} for the \code{"welch"}, \code{"wilcoxon"}, \code{"dunn"} and
 \code{"conover"} post hoc tests (Tukey, Games-Howell and DSCF carry their own
 studentized-range adjustment).}
+
+\item{method}{Primary test. \code{"auto"} (default) picks it from the pre-tests.
+\code{"anova"}, \code{"welch"} or \code{"kruskal"} fixes it in advance, as a
+pre-specified analysis plan would; the pre-tests are then descriptive
+checks only. The
+\code{"auto"} choice can switch from a test of means to a rank test, which
+answers a different question.}
 }
 \value{
 A \code{testflow} object with class \code{testflow_groups}. The object is a

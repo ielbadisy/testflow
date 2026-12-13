@@ -68,31 +68,31 @@ res
 #> * Variance ratio check: acceptable: Variance ratio looks reasonable. (method=F-test (var.test); statistic=1.27)
 #> 
 #> Recommended test
-#> Student independent t-test
-#> Student independent t-test chosen: Shapiro-Wilk normality p = 0.913 (female), p = 0.233 (male); Levene p = 0.211 (alpha = 0.05); normality and equal variances look acceptable.
+#> Welch t-test
+#> Pre-specified test (method = "welch"); pre-tests are descriptive only.
 #> 
 #> Result
-#> H0: the population mean or location of sbp_3m is equal across levels of sex.
-#> statistic = -1.91, df = 178.00, p = 0.058, 95% CI [-11.22, 0.18]
+#> H0: the population mean of sbp_3m is equal across levels of sex.
+#> statistic = -1.93, df = 177.95, p = 0.056, 95% CI [-11.18, 0.13]
 #> 
 #> Effect size
 #> Cohen's d: -0.29 [-0.58, 0.01], small
 #> Hedges' g: -0.28 [-0.58, 0.01], small
 #> 
 #> Report
-#> The two independent groups workflow for sbp_3m did not show a statistically significant result using Student independent t-test, statistic = -1.91, df = 178.00, p = 0.058. The 95% confidence interval was [-11.22, 0.18]. The effect size was small (Cohen's d = -0.29). H0: the population mean or location of sbp_3m is equal across levels of sex.
+#> The two independent groups workflow for sbp_3m did not show a statistically significant result using Welch t-test, statistic = -1.93, df = 177.95, p = 0.056. The 95% confidence interval was [-11.18, 0.13]. The effect size was small (Cohen's d = -0.29). H0: the population mean of sbp_3m is equal across levels of sex.
 ```
 
 ``` r
 report(res)
-#> [1] "The two independent groups workflow for sbp_3m did not show a statistically significant result using Student independent t-test, statistic = -1.91, df = 178.00, p = 0.058. The 95% confidence interval was [-11.22, 0.18]. The effect size was small (Cohen's d = -0.29). H0: the population mean or location of sbp_3m is equal across levels of sex."
+#> [1] "The two independent groups workflow for sbp_3m did not show a statistically significant result using Welch t-test, statistic = -1.93, df = 177.95, p = 0.056. The 95% confidence interval was [-11.18, 0.13]. The effect size was small (Cohen's d = -0.29). H0: the population mean of sbp_3m is equal across levels of sex."
 as.data.frame(res)
-#>     workflow                 design outcome group           recommended_test
-#> 1 two_groups two independent groups  sbp_3m   sex Student independent t-test
-#>                                                                null_hypothesis
-#> 1 H0: the population mean or location of sbp_3m is equal across levels of sex.
-#>   statistic  df          p  conf.low conf.high effect_size effect_size_name
-#> 1 -1.911712 178 0.05751948 -11.22248 0.1781359  -0.2856167        Cohen's d
+#>     workflow                 design outcome group recommended_test
+#> 1 two_groups two independent groups  sbp_3m   sex     Welch t-test
+#>                                                    null_hypothesis statistic
+#> 1 H0: the population mean of sbp_3m is equal across levels of sex. -1.926842
+#>         df          p  conf.low conf.high effect_size effect_size_name
+#> 1 177.9537 0.05559235 -11.17773 0.1333862  -0.2856167        Cohen's d
 #>   effect_size_magnitude
 #> 1                 small
 #>                                                   decision
@@ -139,23 +139,23 @@ paired
 #> Paired t-test chosen: Shapiro-Wilk normality of the paired differences p = 0.557 (alpha = 0.05); normality looks acceptable.
 #> 
 #> Result
-#> H0: the mean or median paired difference (sbp_3m - sbp_baseline) equals 0.
+#> H0: the mean paired difference (sbp_3m - sbp_baseline) equals 0.
 #> statistic = -9.20, df = 179.00, p = <0.001, 95% CI [-9.53, -6.16]
 #> 
 #> Effect size
 #> Cohen's dz: -0.69, moderate
 #> 
 #> Report
-#> The paired measurements workflow for sbp_3m - sbp_baseline showed a statistically significant result using Paired t-test, statistic = -9.20, df = 179.00, p = <0.001. The 95% confidence interval was [-9.53, -6.16]. The effect size was moderate (Cohen's dz = -0.69). H0: the mean or median paired difference (sbp_3m - sbp_baseline) equals 0.
+#> The paired measurements workflow for sbp_3m - sbp_baseline showed a statistically significant result using Paired t-test, statistic = -9.20, df = 179.00, p = <0.001. The 95% confidence interval was [-9.53, -6.16]. The effect size was moderate (Cohen's dz = -0.69). H0: the mean paired difference (sbp_3m - sbp_baseline) equals 0.
 report(paired)
-#> [1] "The paired measurements workflow for sbp_3m - sbp_baseline showed a statistically significant result using Paired t-test, statistic = -9.20, df = 179.00, p = <0.001. The 95% confidence interval was [-9.53, -6.16]. The effect size was moderate (Cohen's dz = -0.69). H0: the mean or median paired difference (sbp_3m - sbp_baseline) equals 0."
+#> [1] "The paired measurements workflow for sbp_3m - sbp_baseline showed a statistically significant result using Paired t-test, statistic = -9.20, df = 179.00, p = <0.001. The 95% confidence interval was [-9.53, -6.16]. The effect size was moderate (Cohen's dz = -0.69). H0: the mean paired difference (sbp_3m - sbp_baseline) equals 0."
 as.data.frame(paired)
 #>   workflow              design               outcome group recommended_test
 #> 1   paired paired measurements sbp_3m - sbp_baseline  <NA>    Paired t-test
-#>                                                              null_hypothesis
-#> 1 H0: the mean or median paired difference (sbp_3m - sbp_baseline) equals 0.
-#>   statistic  df           p  conf.low conf.high effect_size effect_size_name
-#> 1 -9.203747 179 9.04155e-17 -9.526312 -6.162577  -0.6860068       Cohen's dz
+#>                                                    null_hypothesis statistic
+#> 1 H0: the mean paired difference (sbp_3m - sbp_baseline) equals 0. -9.203747
+#>    df           p  conf.low conf.high effect_size effect_size_name
+#> 1 179 9.04155e-17 -9.526312 -6.162577  -0.6860068       Cohen's dz
 #>   effect_size_magnitude                                             decision
 #> 1              moderate Statistically significant at the chosen alpha level.
 ```
@@ -376,6 +376,11 @@ sumtab(~ age + sex + sbp_3m | treatment, cardio, p_value = TRUE)
 ```
 
 ## What Is Implemented
+
+`testtwogroups()` runs Welch's t-test by default. In `testtwogroups()`,
+`testgroups()`, `testpaired()` and `testonesample()`, `method` fixes the
+test in advance, and `method = "auto"` picks it from the assumption
+checks.
 
 | Study design                                | Main function                          | Tests considered                                                                                              |
 |---------------------------------------------|----------------------------------------|---------------------------------------------------------------------------------------------------------------|

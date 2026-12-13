@@ -157,8 +157,9 @@ plot(x_one_sample)
 # Two independent groups
 
 `testtwogroups()` compares a numeric outcome between two independent
-groups, selecting among the Student t-test, Welch t-test, and Wilcoxon
-rank-sum test per the table above:
+groups. The default is Welch's t-test, fixed before looking at the data.
+`method = "student"` or `"wilcoxon"` fixes another test, and
+`method = "auto"` selects among the three per the table above:
 
 \[
 t = \frac{\bar x_1-\bar x_2}{s_p\sqrt{1/n_1+1/n_2}} \sim t_{n_1+n_2-2},

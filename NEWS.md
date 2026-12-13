@@ -1,10 +1,16 @@
-# testflow 1.1.14
+# testflow 1.1.16
 
 * New `powerbioequivalence()`: power of the two one-sided tests (TOST) for average bioequivalence at a given total n, for a 2x2 crossover or a parallel design (with `allocation`). `method = "exact"` (default) integrates Owen's Q; `method = "nct"` is the noncentral-t approximation that `samplesizebioequivalence()` uses in its search. Both agree with `PowerTOST::power.TOST()` to 1e-8 over a grid of CV, GMR, n, alpha and limits.
 * New `samplesizesequential()`: group sequential design with `k` looks (equal or given information fractions), two- or one-sided, with classical O'Brien-Fleming or Pocock bounds or Lan-DeMets spending (`"ldobf"`, `"ldpocock"`), and an optional non-binding futility bound from Hwang-Shih-DeCani beta spending (`futility = gamma`). Boundaries come from the Armitage-McPherson-Rowe recursive integration, implemented in the package. It returns z boundaries, nominal p-values, cumulative alpha and beta spent, the inflation factor, and, with `n_fixed` (a number or a `samplesize*()` result), the maximum and expected sample sizes under H0 and H1. New `print()` and `plot()` methods. Bounds and inflation factors agree with `gsDesign::gsDesign()` to 1e-6 for K = 2-5; the type I error is checked by simulation.
 * `samplesizesequential()` gains `binding = FALSE`. With `binding = TRUE` the HSD futility bound is binding (`gsDesign` `test.type = 3`): the type I error is computed over the continuation region between the futility and efficacy bounds, so the efficacy bounds and the inflation factor are lower, solved jointly with the futility bounds (look by look for spending bounds, through the constant for classical ones). Bounds and inflation factors agree with `gsDesign::gsDesign(test.type = 3)` to about 1e-6 over K = 2-5, both spending functions, alpha 0.025/0.05, beta 0.1/0.2 and gamma -4, -2, 0, 1; the type I error is checked by simulation. `print()` shows "binding" or "non-binding".
 * `powerbioequivalence()` and `samplesizesequential()` are described in the README and in the sample-size vignettes.
 * `samplesizebioequivalence()` now computes its TOST power through the same internal helper as `powerbioequivalence()`; results are unchanged.
+
+# testflow 1.1.15
+
+* **Changed default:** `testtwogroups()` now runs Welch's t test unless told otherwise (`method = "welch"`). Before, the test was picked from normality and variance pre-tests, which could switch from a comparison of means to a rank test. Use `method = "auto"` to get the previous behaviour.
+* `testgroups()` gains `method = c("auto", "anova", "welch", "kruskal")`, and `testpaired()` and `testonesample()` gain `method = c("auto", "t", "wilcoxon")`, to fix the primary test in advance. The default stays `"auto"`.
+* Bug fix: the null hypothesis printed for rank tests (Wilcoxon, Kruskal-Wallis, Friedman) said "the population mean or location is equal". It now states the null these tests use: the same distribution in every group, or a distribution symmetric about the reference value. Tests of means now say "mean".
 
 # testflow 1.1.13
 

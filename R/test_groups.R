@@ -15,6 +15,12 @@
 #'   [stats::p.adjust()] for the `"welch"`, `"wilcoxon"`, `"dunn"` and
 #'   `"conover"` post hoc tests (Tukey, Games-Howell and DSCF carry their own
 #'   studentized-range adjustment).
+#' @param method Primary test. `"auto"` (default) picks it from the pre-tests.
+#'   `"anova"`, `"welch"` or `"kruskal"` fixes it in advance, as a
+#'   pre-specified analysis plan would; the pre-tests are then descriptive
+#'   checks only. The
+#'   `"auto"` choice can switch from a test of means to a rank test, which
+#'   answers a different question.
 #' @param plot Logical; include a ggplot object.
 #' @param na.rm Logical; remove missing values.
 #' @return A `testflow` object with class `testflow_groups`. The object is a
@@ -77,7 +83,9 @@
 testgroups <- function(formula, data, group = NULL, alpha = 0.05,
                        posthoc = c("auto", "tukey", "gameshowell", "welch", "wilcoxon", "dunn", "conover", "dscf",
                                    "none"),
-                       plot = TRUE, na.rm = TRUE, p.adjust.method = "BH") {
+                       plot = TRUE, na.rm = TRUE, p.adjust.method = "BH",
+                       method = c("auto", "anova", "welch", "kruskal")) {
+  method <- match.arg(method)
   posthoc <- if (isTRUE(posthoc)) "auto" else if (isFALSE(posthoc)) "none" else match.arg(posthoc)
   vars <- resolve_formula_pair(tf_formula_arg(substitute(formula), parent.frame()), tf_formula_arg(substitute(data), parent.frame()), substitute(group), missing(group))
   outcome_nm <- vars$outcome
@@ -91,7 +99,8 @@ testgroups <- function(formula, data, group = NULL, alpha = 0.05,
   bartlett <- check_bartlett(df, outcome_nm, group_nm, alpha)
   independence <- check_independence_note()
   outliers <- check_outliers(df[[outcome_nm]])
-  recommendation <- recommend_groups(normality, levene)
+  recommendation <- switch(method, auto = recommend_groups(normality, levene), anova = "One-way ANOVA",
+                           welch = "Welch ANOVA", kruskal = "Kruskal-Wallis test")
   formula <- tf_formula(outcome_nm, group_nm)
   aov_fit <- stats::aov(formula, data = df)
   aov_full <- broom::tidy(aov_fit)
@@ -105,9 +114,9 @@ testgroups <- function(formula, data, group = NULL, alpha = 0.05,
                    data.name = deparse(formula)), class = "htest")
   kruskal <- stats::kruskal.test(formula, data = df)
   primary <- switch(recommendation, "One-way ANOVA" = list_obj_from_tidy(aov_test, "One-way ANOVA"), "Welch ANOVA" = welch, "Kruskal-Wallis test" = kruskal)
-  h0 <- h0_mean_equal(outcome_nm, group_nm)
+  h0 <- h0_mean_equal(outcome_nm, group_nm); h0_rank <- h0_rank_equal(outcome_nm, group_nm)
   primary_tidy <- if (inherits(primary, "htest")) safe_tidy_htest(primary, recommendation) else primary
-  primary_tidy <- add_null_hypothesis(primary_tidy, h0)
+  primary_tidy <- add_null_hypothesis(primary_tidy, if (recommendation == "Kruskal-Wallis test") h0_rank else h0)
   ph <- if (posthoc != "none") {
     posthoc_groups(df, outcome_nm, group_nm, recommendation, alpha, posthoc, p.adjust.method)
   }
@@ -118,7 +127,7 @@ testgroups <- function(formula, data, group = NULL, alpha = 0.05,
         magnitude = magnitude_eta2(es))
   } else eta_squared_aov(aov_fit)[1, , drop = FALSE]
   plt <- if (plot) make_plot("groups", df, outcome_nm, group_nm, recommendation, if (inherits(primary, "htest")) primary else list(p.value = primary_tidy$p.value[1]), effect) else NULL
-  out <- new_testflow("groups", "more than two independent groups", outcome_nm, group_nm, data = df, descriptives = descriptives_numeric(df, outcome_nm, group_nm), assumptions = assumption_checks(independence, normality, levene, bartlett, outliers), recommended = list(test = recommendation, rationale = recommend_rationale(recommendation, normality, levene, alpha)), primary_test = primary_tidy, alternative_tests = list(anova = add_null_hypothesis(aov_test, h0), welch = add_null_hypothesis(safe_tidy_htest(welch, "Welch ANOVA"), h0), kruskal = add_null_hypothesis(safe_tidy_htest(kruskal, "Kruskal-Wallis test"), h0)), posthoc = ph, effect_size = effect, plot = plt, call = match.call(), subclass = "groups")
+  out <- new_testflow("groups", "more than two independent groups", outcome_nm, group_nm, data = df, descriptives = descriptives_numeric(df, outcome_nm, group_nm), assumptions = assumption_checks(independence, normality, levene, bartlett, outliers), recommended = list(test = recommendation, rationale = if (method == "auto") recommend_rationale(recommendation, normality, levene, alpha) else fixed_rationale(method)), primary_test = primary_tidy, alternative_tests = list(anova = add_null_hypothesis(aov_test, h0), welch = add_null_hypothesis(safe_tidy_htest(welch, "Welch ANOVA"), h0), kruskal = add_null_hypothesis(safe_tidy_htest(kruskal, "Kruskal-Wallis test"), h0_rank)), posthoc = ph, effect_size = effect, plot = plt, call = match.call(), subclass = "groups")
   out$interpretation <- make_report(out, alpha)
   out
 }

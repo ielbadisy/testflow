@@ -112,9 +112,18 @@ add_effect_size_result <- function(x, effect_size) {
 
 h0_mean_equal <- function(outcome, group = NULL) {
   if (is.null(group)) {
-    paste0("H0: the population mean or location of ", outcome, " equals the reference value.")
+    paste0("H0: the population mean of ", outcome, " equals the reference value.")
   } else {
-    paste0("H0: the population mean or location of ", outcome, " is equal across levels of ", group, ".")
+    paste0("H0: the population mean of ", outcome, " is equal across levels of ", group, ".")
+  }
+}
+
+# Rank tests do not test means: their null is an equal (or symmetric) distribution.
+h0_rank_equal <- function(outcome, group = NULL) {
+  if (is.null(group)) {
+    paste0("H0: the distribution of ", outcome, " is symmetric about the reference value (rank test, not a test of the mean).")
+  } else {
+    paste0("H0: the distribution of ", outcome, " is the same across levels of ", group, " (rank test, not a test of means).")
   }
 }
 
