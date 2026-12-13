@@ -44,6 +44,8 @@ testcorrelation <- function(formula, data, y = NULL, method = c("auto", "pearson
   # The normality pre-test only drives the automatic choice; skip it when the method is given.
   normality <- check_normality(df, c(x_nm, y_nm), alpha = alpha, skip = if (method != "auto")
     paste0("Not pre-tested: method = \"", method, "\" was given; inspect a normal Q-Q plot if relevant."))
+  const <- c(x_nm, y_nm)[vapply(df[c(x_nm, y_nm)], function(v) length(unique(v)) == 1, NA)]
+  if (length(const)) stop("Correlation is undefined: `", const[1], "` has the same value for every row.", call. = FALSE)
   outlier_flags <- iqr_outlier_flags(df, c(x_nm, y_nm))
   outliers <- iqr_outlier_assumption(outlier_flags, c(x_nm, y_nm))
   chosen <- if (method == "auto") {

@@ -59,6 +59,20 @@ warn_if_nonbinary <- function(x, label) {
   warn_if(length(vals) > 2, paste0(label, " should be binary for this workflow."))
 }
 
+# A t test on data without variation is undefined: return NA so the other tests still run.
+NO_VARIATION <- "essentially constant|all observations are identical|cannot compute confidence interval"
+try_test <- function(expr) {
+  tryCatch(expr, error = function(e) if (grepl(NO_VARIATION, conditionMessage(e))) na_htest() else stop(e))
+}
+
+na_htest <- function(statistic = c(t = NA_real_), parameter = c(df = NA_real_), method = "not computed") {
+  structure(list(statistic = statistic, parameter = parameter, p.value = NA_real_, conf.int = c(NA_real_, NA_real_),
+                 estimate = c(estimate = NA_real_), method = method, data.name = "data"), class = "htest")
+}
+
+# TRUE when no group has any variation, so mean tests have no error term.
+no_within_variation <- function(y, g) all(tapply(y, g, function(x) length(unique(x)) == 1))
+
 safe_tidy_htest <- function(x, method = NULL) {
   out <- suppressMessages(broom::tidy(x))
   # broom::tidy()/glance() sometimes leave a stray name attribute on numeric

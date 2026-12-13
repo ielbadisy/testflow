@@ -107,6 +107,8 @@ testgroups <- function(formula, data, group = NULL, alpha = 0.05,
   aov_test <- aov_full[1, , drop = FALSE]
   aov_test$num.df <- aov_full$df[1]
   aov_test$den.df <- aov_full$df[nrow(aov_full)]
+  # Without within-group variation the F ratio is rounding noise.
+  if (no_within_variation(df[[outcome_nm]], df[[group_nm]])) aov_test[c("statistic", "p.value")] <- NA_real_
   # Welch ANOVA needs a variance in every group; with a singleton group it is reported as NA.
   welch <- if (all(table(df[[group_nm]]) > 1)) stats::oneway.test(formula, data = df, var.equal = FALSE) else
     structure(list(statistic = c(F = NA_real_), parameter = c("num df" = NA_real_, "denom df" = NA_real_),
@@ -117,7 +119,7 @@ testgroups <- function(formula, data, group = NULL, alpha = 0.05,
   h0 <- h0_mean_equal(outcome_nm, group_nm); h0_rank <- h0_rank_equal(outcome_nm, group_nm)
   primary_tidy <- if (inherits(primary, "htest")) safe_tidy_htest(primary, recommendation) else primary
   primary_tidy <- add_null_hypothesis(primary_tidy, if (recommendation == "Kruskal-Wallis test") h0_rank else h0)
-  ph <- if (posthoc != "none") {
+  ph <- if (posthoc != "none" && !(posthoc == "auto" && is.na(primary_tidy$p.value[1]))) {
     posthoc_groups(df, outcome_nm, group_nm, recommendation, alpha, posthoc, p.adjust.method)
   }
   effect <- if (recommendation == "Kruskal-Wallis test") {

@@ -32,6 +32,7 @@ meanci <- function(y) {
 }
 wraplab <- function(w) function(x) vapply(x, function(s) paste(strwrap(s, w), collapse = "\n"), "")
 pstr <- function(p) {
+  if (is.na(p)) return("p not computable")
   s <- format_p(p)
   if (startsWith(s, "<")) paste("p <", substring(s, 2)) else paste("p =", s)
 }

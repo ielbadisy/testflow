@@ -68,6 +68,12 @@ make_report <- function(x, alpha = 0.05) {
   ci_text <- if (any(is.na(ci))) "" else paste0(" The 95% confidence interval was [", format_stat(ci[1]), ", ", format_stat(ci[2]), "].")
   h0 <- primary_h0(x)
   h0_text <- if (is.na(h0)) "" else paste0(" ", h0)
+  if (is.na(p)) {
+    return(paste0(
+      "The ", x$design, " workflow for ", x$outcome %||% "the outcome", " could not compute a p-value for ", method,
+      ": the data have too little variation or too few values for this test.", h0_text
+    ))
+  }
   result <- ifelse(p < alpha, "showed a statistically significant result", "did not show a statistically significant result")
   paste0(
     "The ", x$design, " workflow for ", x$outcome %||% "the outcome",
