@@ -14,7 +14,8 @@ sumtab(
   alpha = 0.05,
   fisher_threshold = 5,
   na.rm = TRUE,
-  smd = FALSE
+  smd = FALSE,
+  method = c("auto", "welch", "student", "wilcoxon")
 )
 }
 \arguments{
@@ -45,6 +46,14 @@ variable has exactly two levels. Numeric variables use
 variables use the multinomial SMD of Yang and Dalton (2012),
 \eqn{\sqrt{T^\top S^{-1} T}}. Both match \code{tableone::ExtractSmd()}.
 Default \code{FALSE}.}
+
+\item{method}{Test for the numeric variables. \code{"auto"} (default) picks it
+per variable from normality and Levene pre-tests, so the rows of one table
+can mix tests of means and rank tests. \code{"welch"} (Welch t-test or Welch
+ANOVA), \code{"student"} (Student t-test or one-way ANOVA) or \code{"wilcoxon"}
+(Wilcoxon rank-sum or Kruskal-Wallis) fixes the same test for every
+numeric variable. \code{\link[=testtwogroups]{testtwogroups()}} defaults to \code{"welch"}, so use
+\code{method = "welch"} here to get the same p-values.}
 }
 \value{
 A basetable with one row per numeric variable and one row per
@@ -57,7 +66,7 @@ Categorical variables are summarized as n (percent).
 }
 \details{
 When \code{p_value = TRUE} and a grouping variable is supplied, \code{sumtab()}
-chooses the p-value test automatically. Numeric variables use Student
+adds a p-value. For numeric variables \code{method} sets the test: Student
 t-test, Welch t-test, or Wilcoxon rank-sum test for two groups, and one-way
 ANOVA, Welch ANOVA, or Kruskal-Wallis test for more than two groups.
 Categorical variables use a chi-square test unless expected counts fall
@@ -66,4 +75,5 @@ below \code{fisher_threshold}, in which case Fisher's exact test is used.
 \examples{
 dat <- makecardiodata(80, seed = 1)
 sumtab(~ age + sex | treatment, dat, p_value = TRUE)
+sumtab(~ age + sex | treatment, dat, p_value = TRUE, method = "welch")
 }

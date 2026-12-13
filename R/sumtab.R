@@ -5,7 +5,7 @@
 #' Categorical variables are summarized as n (percent).
 #'
 #' When `p_value = TRUE` and a grouping variable is supplied, `sumtab()`
-#' chooses the p-value test automatically. Numeric variables use Student
+#' adds a p-value. For numeric variables `method` sets the test: Student
 #' t-test, Welch t-test, or Wilcoxon rank-sum test for two groups, and one-way
 #' ANOVA, Welch ANOVA, or Kruskal-Wallis test for more than two groups.
 #' Categorical variables use a chi-square test unless expected counts fall
@@ -29,11 +29,19 @@
 #'   variables use the multinomial SMD of Yang and Dalton (2012),
 #'   \eqn{\sqrt{T^\top S^{-1} T}}. Both match `tableone::ExtractSmd()`.
 #'   Default `FALSE`.
+#' @param method Test for the numeric variables. `"auto"` (default) picks it
+#'   per variable from normality and Levene pre-tests, so the rows of one table
+#'   can mix tests of means and rank tests. `"welch"` (Welch t-test or Welch
+#'   ANOVA), `"student"` (Student t-test or one-way ANOVA) or `"wilcoxon"`
+#'   (Wilcoxon rank-sum or Kruskal-Wallis) fixes the same test for every
+#'   numeric variable. [testtwogroups()] defaults to `"welch"`, so use
+#'   `method = "welch"` here to get the same p-values.
 #' @return A basetable with one row per numeric variable and one row per
 #'   categorical level.
 #' @examples
 #' dat <- makecardiodata(80, seed = 1)
 #' sumtab(~ age + sex | treatment, dat, p_value = TRUE)
+#' sumtab(~ age + sex | treatment, dat, p_value = TRUE, method = "welch")
 #' @export
 sumtab <- function(
   formula,
@@ -45,8 +53,10 @@ sumtab <- function(
   alpha = 0.05,
   fisher_threshold = 5,
   na.rm = TRUE,
-  smd = FALSE
+  smd = FALSE,
+  method = c("auto", "welch", "student", "wilcoxon")
 ) {
+  method <- match.arg(method)
   parsed <- parse_sumtab_formula(tf_formula_arg(substitute(formula), parent.frame()))
   require_columns(data, c(parsed$vars, parsed$group))
   if (!is.null(parsed$group) && length(unique(stats::na.omit(data[[parsed$group]]))) < 2) {
@@ -66,7 +76,7 @@ sumtab <- function(
     }
 
     if (!is.null(parsed$group) && isTRUE(p_value)) {
-      test <- sumtab_auto_test(data, variable, parsed$group, alpha, fisher_threshold, na.rm)
+      test <- sumtab_auto_test(data, variable, parsed$group, alpha, fisher_threshold, na.rm, method)
       rows$p.value <- c(format_p(test$p.value, p_digits), rep(NA_character_, nrow(rows) - 1))
       rows$test <- c(test$method, rep(NA_character_, nrow(rows) - 1))
     }
@@ -228,7 +238,7 @@ sumtab_categorical_cell <- function(x, level, digits, na.rm) {
   paste0(n, " (", format_stat(pct, digits), "%)")
 }
 
-sumtab_auto_test <- function(data, variable, group, alpha, fisher_threshold, na.rm) {
+sumtab_auto_test <- function(data, variable, group, alpha, fisher_threshold, na.rm, method = "auto") {
   df <- drop_missing(data, c(variable, group), na.rm = na.rm)
   df[[group]] <- as.factor(df[[group]])
   n_groups <- length(unique(df[[group]]))
@@ -239,18 +249,20 @@ sumtab_auto_test <- function(data, variable, group, alpha, fisher_threshold, na.
 
   if (is.numeric(df[[variable]])) {
     if (n_groups == 2) {
-      return(sumtab_numeric_two_group_test(df, variable, group, alpha))
+      return(sumtab_numeric_two_group_test(df, variable, group, alpha, method))
     }
-    return(sumtab_numeric_multi_group_test(df, variable, group, alpha))
+    return(sumtab_numeric_multi_group_test(df, variable, group, alpha, method))
   }
 
   sumtab_categorical_test(df, variable, group, fisher_threshold)
 }
 
-sumtab_numeric_two_group_test <- function(data, variable, group, alpha) {
-  normality <- check_normality(data, variable, group, alpha)
-  variance <- check_variance_homogeneity(data, variable, group, alpha)
-  recommendation <- recommend_two_groups(normality, variance)
+sumtab_numeric_two_group_test <- function(data, variable, group, alpha, method = "auto") {
+  recommendation <- switch(
+    method,
+    auto = recommend_two_groups(check_normality(data, variable, group, alpha), check_variance_homogeneity(data, variable, group, alpha)),
+    welch = "Welch t-test", student = "Student independent t-test", wilcoxon = "Wilcoxon rank-sum test"
+  )
   formula <- tf_formula(variable, group)
 
   test <- switch(
@@ -263,10 +275,12 @@ sumtab_numeric_two_group_test <- function(data, variable, group, alpha) {
   list(p.value = test$p.value, method = recommendation)
 }
 
-sumtab_numeric_multi_group_test <- function(data, variable, group, alpha) {
-  normality <- check_normality(data, variable, group, alpha)
-  variance <- check_variance_homogeneity(data, variable, group, alpha)
-  recommendation <- recommend_groups(normality, variance)
+sumtab_numeric_multi_group_test <- function(data, variable, group, alpha, method = "auto") {
+  recommendation <- switch(
+    method,
+    auto = recommend_groups(check_normality(data, variable, group, alpha), check_variance_homogeneity(data, variable, group, alpha)),
+    welch = "Welch ANOVA", student = "One-way ANOVA", wilcoxon = "Kruskal-Wallis test"
+  )
   formula <- tf_formula(variable, group)
 
   p <- switch(
