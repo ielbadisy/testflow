@@ -44,9 +44,9 @@ testonesample <- function(data, outcome, mu = 0, alternative = c("two.sided", "l
   xval <- df[[outcome_nm]]
   symmetry <- check_symmetry(xval - mu, alpha)
   independence <- check_independence_note()
-  ttest <- stats::t.test(xval, mu = mu, alternative = alternative)
+  ttest <- try_test(stats::t.test(xval, mu = mu, alternative = alternative))
   wilcox <- stats::wilcox.test(xval, mu = mu, alternative = alternative, exact = FALSE)
-  signs <- stats::binom.test(sum(xval > mu), sum(xval != mu), p = 0.5, alternative = alternative)
+  signs <- sign_test(xval - mu, alternative)
   primary <- if (recommendation == "One-sample t-test") ttest else wilcox
   effect <- cohens_d_one_sample(xval, mu)
   plt <- if (plot) make_plot("one_sample", df, outcome_nm, recommended = recommendation, primary = primary, effect = effect, extra = list(mu = mu, median_ci = median_ci_binom(xval, alpha))) else NULL
@@ -54,6 +54,11 @@ testonesample <- function(data, outcome, mu = 0, alternative = c("two.sided", "l
   out <- new_testflow("one_sample", "one numerical sample", outcome_nm, data = df, descriptives = descriptives_numeric(df, outcome_nm), assumptions = assumption_checks(independence, normality, symmetry), recommended = list(test = recommendation, rationale = if (method == "auto") recommend_rationale(recommendation, normality, alpha = alpha) else fixed_rationale(method)), primary_test = add_null_hypothesis(safe_tidy_htest(primary, recommendation), if (recommendation == "One-sample t-test") h0 else h0_rank), alternative_tests = list(t_test = add_null_hypothesis(safe_tidy_htest(ttest, "One-sample t-test"), h0), wilcox = add_null_hypothesis(safe_tidy_htest(wilcox, "Wilcoxon signed-rank test"), h0_rank), sign = add_null_hypothesis(safe_tidy_htest(signs, "Sign test"), paste0("H0: observations are equally likely to be above or below the reference value.")), median_ci = median_ci_binom(xval, alpha)), effect_size = effect, plot = plt, call = match.call(), subclass = "one_sample")
   out$interpretation <- make_report(out, alpha)
   out
+}
+
+sign_test <- function(d, alternative) {
+  if (all(d == 0)) return(na_htest(c("number of successes" = 0), c("number of trials" = 0), "Sign test"))
+  stats::binom.test(sum(d > 0), sum(d != 0), p = 0.5, alternative = alternative)
 }
 
 # Order-statistic (binomial) CI for the median; same as DescTools::MedianCI(method = "exact").

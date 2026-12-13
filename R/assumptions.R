@@ -16,6 +16,9 @@ check_normality <- function(data, vars, group = NULL, alpha = 0.05, skip = NULL)
     if (n > 5000) {
       return(assumption_check("Normality", "not checked", "Shapiro-Wilk is not used for n > 5000; inspect a normal Q-Q plot instead.", method = "Shapiro-Wilk", statistic = NA_real_, p_value = NA_real_))
     }
+    if (length(unique(x)) == 1) {
+      return(assumption_check("Normality", "not checked", "All values are identical, so normality cannot be tested.", method = "Shapiro-Wilk", statistic = NA_real_, p_value = NA_real_))
+    }
     test <- stats::shapiro.test(x)
     assumption_check(
       "Normality",

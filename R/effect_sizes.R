@@ -7,9 +7,10 @@ cohens_d_independent <- function(data, outcome, group) {
   d <- (mean(x, na.rm = TRUE) - mean(y, na.rm = TRUE)) / pooled
   # Hedges g: exact small-sample factor J(df); CIs invert the noncentral t of the pooled t statistic
   # (as effectsize::cohens_d()/hedges_g()).
+  if (!is.finite(d)) d <- NA_real_   # no within-group variation
   df <- nx + ny - 2; h <- sqrt(1 / nx + 1 / ny)
   j <- exp(lgamma(df / 2) - log(sqrt(df / 2)) - lgamma((df - 1) / 2))
-  ci <- ncp_ci(d / h, df) * h
+  ci <- if (is.na(d)) c(NA_real_, NA_real_) else ncp_ci(d / h, df) * h
   .bt(name = c("Cohen's d", "Hedges' g"), estimate = c(d, d * j), magnitude = magnitude_cohens_d(c(d, d * j)),
       conf.low = c(ci[1], ci[1] * j), conf.high = c(ci[2], ci[2] * j),
       comparison = paste(groups[1], "vs", groups[2]))
@@ -25,12 +26,14 @@ ncp_ci <- function(t, df, level = 0.95) {
 
 cohens_d_one_sample <- function(x, mu = 0) {
   d <- (mean(x, na.rm = TRUE) - mu) / stats::sd(x, na.rm = TRUE)
+  if (!is.finite(d)) d <- NA_real_
   .bt(name = "Cohen's d", estimate = d, magnitude = magnitude_cohens_d(d))
 }
 
 cohens_d_paired <- function(before, after) {
   diff <- after - before
   d <- mean(diff, na.rm = TRUE) / stats::sd(diff, na.rm = TRUE)
+  if (!is.finite(d)) d <- NA_real_
   .bt(name = "Cohen's dz", estimate = d, magnitude = magnitude_cohens_d(d))
 }
 

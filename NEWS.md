@@ -1,3 +1,10 @@
+# testflow 1.1.18
+
+* Bug fix: `testtwogroups()`, `testgroups()` and `sumtab()` stopped when every value in one group was the same (for example a rating item answered identically), even with a fixed `method`. The normality check of that group is now "not checked" and the test runs. With `method = "auto"` this leads to the rank test.
+* Bug fix: in `testtwogroups()`, `testgroups()`, `testpaired()`, `testonesample()` and `sumtab()`, a test that is undefined because the data do not vary (for example a t test when all paired differences are equal) gives `NA` and the report says so, instead of stopping. The other tests of the result are still computed.
+* Bug fix: one-way ANOVA returned a meaningless p-value from rounding error when no group had any variation. It is now `NA`.
+* `testcorrelation()` stops with a clear message when a variable is constant.
+
 # testflow 1.1.17
 
 * `sumtab()` gains `method = c("auto", "welch", "student", "wilcoxon")`, the test behind the p-values of the numeric variables. `"auto"` (default, unchanged) picks it per variable from the pre-tests; the others fix one test for the whole table (Welch ANOVA, one-way ANOVA or Kruskal-Wallis with more than two groups). `method = "welch"` gives the same p-values as the `testtwogroups()` default.

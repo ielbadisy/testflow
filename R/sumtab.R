@@ -267,8 +267,8 @@ sumtab_numeric_two_group_test <- function(data, variable, group, alpha, method =
 
   test <- switch(
     recommendation,
-    "Student independent t-test" = stats::t.test(formula, data = data, var.equal = TRUE),
-    "Welch t-test" = stats::t.test(formula, data = data, var.equal = FALSE),
+    "Student independent t-test" = try_test(stats::t.test(formula, data = data, var.equal = TRUE)),
+    "Welch t-test" = try_test(stats::t.test(formula, data = data, var.equal = FALSE)),
     "Wilcoxon rank-sum test" = stats::wilcox.test(formula, data = data, exact = FALSE)
   )
 
@@ -285,7 +285,8 @@ sumtab_numeric_multi_group_test <- function(data, variable, group, alpha, method
 
   p <- switch(
     recommendation,
-    "One-way ANOVA" = stats::anova(stats::aov(formula, data = data))[["Pr(>F)"]][1],
+    "One-way ANOVA" = if (no_within_variation(data[[variable]], data[[group]])) NA_real_ else
+      stats::anova(stats::aov(formula, data = data))[["Pr(>F)"]][1],
     "Welch ANOVA" = stats::oneway.test(formula, data = data, var.equal = FALSE)$p.value,
     "Kruskal-Wallis test" = stats::kruskal.test(formula, data = data)$p.value
   )

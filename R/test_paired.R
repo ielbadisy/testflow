@@ -53,9 +53,10 @@ testpaired <- function(formula, data, after = NULL, alternative = c("two.sided",
   symmetry$name <- "Symmetry of paired differences"
   outliers <- check_outliers(df$diff)
   recommendation <- switch(method, auto = recommend_paired(normality), t = "Paired t-test", wilcoxon = "Wilcoxon signed-rank test")
-  ttest <- stats::t.test(df[[after_nm]], df[[before_nm]], paired = TRUE, alternative = alternative)
-  wilcox <- stats::wilcox.test(df[[after_nm]], df[[before_nm]], paired = TRUE, alternative = alternative, exact = FALSE, conf.int = TRUE)
-  signs <- stats::binom.test(sum(df$diff > 0), sum(df$diff != 0), p = 0.5, alternative = alternative)
+  ttest <- try_test(stats::t.test(df[[after_nm]], df[[before_nm]], paired = TRUE, alternative = alternative))
+  wilcox <- stats::wilcox.test(df[[after_nm]], df[[before_nm]], paired = TRUE, alternative = alternative, exact = FALSE,
+                               conf.int = length(unique(df$diff)) > 1)
+  signs <- sign_test(df$diff, alternative)
   primary <- if (recommendation == "Paired t-test") ttest else wilcox
   effect <- cohens_d_paired(df[[before_nm]], df[[after_nm]])
   if (recommendation != "Paired t-test") {

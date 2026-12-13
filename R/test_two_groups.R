@@ -63,8 +63,8 @@ testtwogroups <- function(
   rationale <- if (method == "auto") recommend_rationale(recommendation, normality, levene, alpha) else fixed_rationale(method)
   formula <- tf_formula(outcome_nm, group_nm)
 
-  student <- stats::t.test(formula, data = df, var.equal = TRUE, alternative = alternative)
-  welch <- stats::t.test(formula, data = df, var.equal = FALSE, alternative = alternative)
+  student <- try_test(stats::t.test(formula, data = df, var.equal = TRUE, alternative = alternative))
+  welch <- try_test(stats::t.test(formula, data = df, var.equal = FALSE, alternative = alternative))
   wilcox <- stats::wilcox.test(formula, data = df, alternative = alternative, exact = FALSE)
   primary <- switch(
     recommendation,
