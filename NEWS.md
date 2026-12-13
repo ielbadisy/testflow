@@ -1,3 +1,7 @@
+# testflow 1.1.20
+
+* `testtwogroups()` gains `method = "brunnermunzel"`, the Brunner-Munzel test of whether one group tends to have larger values (probability of superiority different from 0.5). It does not assume equal spread. The result gives the probability of superiority with its t-based confidence interval and names the reference group. It must be requested: `"auto"` never picks it. Statistic, df, p-value and interval agree with `lawstat::brunner.munzel.test()` to 1e-10. The test is also in `$alternative_tests$brunner_munzel` of every `testtwogroups()` result.
+
 # testflow 1.1.19
 
 * `report()`, `print()`, plot subtitles and rationales write results in APA style: `t(33.10) = 1.50, p = .143` instead of `statistic = 1.50, df = 33.10, p = 0.143`, and `p < .001` instead of `p = <0.001`. Each test has its own symbol (t, F, W, V, S, Q, z, chi-square). Only the text changes: the numbers stored in the result are the same, and tables keep `0.143` and `<0.001`.

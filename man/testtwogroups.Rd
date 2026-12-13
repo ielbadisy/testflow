@@ -12,7 +12,7 @@ testtwogroups(
   alpha = 0.05,
   plot = TRUE,
   na.rm = TRUE,
-  method = c("welch", "auto", "student", "wilcoxon")
+  method = c("welch", "auto", "student", "wilcoxon", "brunnermunzel")
 )
 }
 \arguments{
@@ -30,13 +30,13 @@ testtwogroups(
 
 \item{na.rm}{Logical; remove missing values.}
 
-\item{method}{Primary test. \code{"welch"} (default), \code{"student"} or
-\code{"wilcoxon"} fixes it in advance, as a pre-specified analysis plan would;
+\item{method}{Primary test. \code{"welch"} (default), \code{"student"},
+\code{"wilcoxon"} or \code{"brunnermunzel"} fixes it in advance, as a pre-specified analysis plan would;
 the pre-tests are still reported as descriptive checks. \code{"auto"} (the
 default before 1.1.15) picks the test from the normality and Levene
 pre-tests. The
 \code{"auto"} choice can switch from a test of means to a rank test, which
-answers a different question.}
+answers a different question. \code{"auto"} never picks Brunner-Munzel.}
 }
 \value{
 A \code{testflow} object with class \code{testflow_two_groups}. The object is
@@ -51,9 +51,29 @@ values mean larger outcomes in the first level). For t tests its rows are
 Cohen's d and Hedges' g (exact small-sample factor), both with noncentral t
 CIs. For the Wilcoxon test they are the rank-biserial correlation
 r = 2 theta - 1 and the probability of superiority
-\code{theta = P(X1 > X2) + P(X1 = X2) / 2}, with a DeLong CI for theta. The
+\code{theta = P(X1 > X2) + P(X1 = X2) / 2}, with a DeLong CI for theta. For the
+Brunner-Munzel test theta comes first, with the t interval of the test. The
 Wilcoxon statistic W is the Mann-Whitney U of the first factor level.
 }
 \description{
 Compare a numeric outcome between two independent groups
+}
+\details{
+\code{method = "brunnermunzel"} tests whether one group tends to have larger
+values, H0: theta = 0.5 with \code{theta = P(X1 > X2) + P(X1 = X2) / 2} and X1
+from the first factor level. Unlike the Wilcoxon test it does not assume
+equal spread or shape under H0. With mid-ranks \eqn{R}{R} in the pooled
+sample and \eqn{R^{(i)}}{Ri} within group i, the variance of the estimate is
+\eqn{s_1^2 / n_1 + s_2^2 / n_2}{s1^2/n1 + s2^2/n2}, where
+\eqn{s_i^2}{si^2} is the variance of
+\eqn{(R - R^{(i)}) / n_{j}}{(R - Ri)/nj} in group i (j is the other group).
+The statistic is compared with a t distribution with Satterthwaite degrees
+of freedom, and the confidence interval for theta uses the same t quantile,
+cut at 0 and 1. The result is \code{NA} when the two groups do not overlap at
+all, because the variance estimate is then 0.
+}
+\references{
+Brunner E, Munzel U (2000). The nonparametric Behrens-Fisher
+problem: asymptotic theory and a small-sample approximation. \emph{Biometrical
+Journal}, 42, 17-25.
 }
