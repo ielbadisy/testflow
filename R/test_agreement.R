@@ -301,7 +301,7 @@ testicc <- function(data, measures, alpha = 0.05, plot = TRUE, na.rm = TRUE) {
   )
 
   effect <- .bt(name = "ICC(2,1)", estimate = icc2, magnitude = magnitude_icc(icc2))
-  primary <- .bt(method = "ICC(2,1) F-test (vs. 0)", statistic = f2, parameter = n - 1, p.value = icc2_p, conf.low = icc2_ci[1], conf.high = icc2_ci[2])
+  primary <- .bt(method = "ICC(2,1) F-test (vs. 0)", statistic = f2, parameter = n - 1, df.error = df2_test, p.value = icc2_p, conf.low = icc2_ci[1], conf.high = icc2_ci[2])
   h0 <- "H0: ICC(2,1) = 0 (no reliability beyond chance)."
 
   plt <- if (plot) {

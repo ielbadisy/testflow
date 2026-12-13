@@ -1,3 +1,9 @@
+# testflow 1.1.19
+
+* `report()`, `print()`, plot subtitles and rationales write results in APA style: `t(33.10) = 1.50, p = .143` instead of `statistic = 1.50, df = 33.10, p = 0.143`, and `p < .001` instead of `p = <0.001`. Each test has its own symbol (t, F, W, V, S, Q, z, chi-square). Only the text changes: the numbers stored in the result are the same, and tables keep `0.143` and `<0.001`.
+* Bug fix: the text of the repeated-measures ANOVA, linear regression and ICC F tests gave one degree of freedom. It now gives both, for example `F(2, 358) = 68.14`. The ICC result gains a `df.error` column.
+* Documentation: broken formulas in `?plot.sample_size` stopped the PDF manual from building.
+
 # testflow 1.1.18
 
 * Bug fix: `testtwogroups()`, `testgroups()` and `sumtab()` stopped when every value in one group was the same (for example a rating item answered identically), even with a fixed `method`. The normality check of that group is now "not checked" and the test runs. With `method = "auto"` this leads to the rank test.

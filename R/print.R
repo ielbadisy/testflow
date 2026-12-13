@@ -88,7 +88,7 @@ print_assumption_line <- function(assumptions) {
     extras <- c()
     if (!is.na(method) && nzchar(method)) extras <- c(extras, paste0("method=", method))
     if (!is.na(statistic)) extras <- c(extras, paste0("statistic=", format_stat(statistic)))
-    if (!is.na(p_value)) extras <- c(extras, paste0("p=", format_p(p_value)))
+    if (!is.na(p_value)) extras <- c(extras, pstr(p_value))
     if (!is.na(details) && nzchar(details)) extras <- c(extras, details)
     if (length(extras)) line <- paste0(line, " (", paste(extras, collapse = "; "), ")")
     tf_bullet(line)
@@ -101,7 +101,7 @@ print_assumption_line <- function(assumptions) {
 
 format_primary_result <- function(x) {
   if (identical(x$workflow, "correlation_matrix")) {
-    return(paste0("pairwise correlations reported; smallest pairwise p = ", format_p(primary_p(x))))
+    return(paste0("pairwise correlations reported; smallest pairwise ", pstr(primary_p(x))))
   }
   if (identical(x$workflow, "outliers")) {
     return(paste0("flagged rows = ", format_count(primary_statistic(x))))
@@ -113,19 +113,13 @@ format_primary_result <- function(x) {
     return(paste(factorial_terms_text(x), collapse = "; "))
   }
   stat <- primary_statistic(x)
-  df <- primary_df(x)
   ci <- primary_ci(x)
   ci_text <- if (any(is.na(ci))) "" else paste0(", ", primary_ci_level_text(x), " CI [", format_stat(ci[1]), ", ", format_stat(ci[2]), "]")
   # Estimation-only results (bootstrap, paired accuracy) have no test statistic.
   if (is.na(stat) && is.na(primary_p(x)) && !is.null(test[["estimate"]])) {
     return(paste0("estimate = ", format_stat(test$estimate[[1]]), ci_text))
   }
-  paste0(
-    "statistic = ", format_stat(stat),
-    if (nzchar(primary_df_text(x))) paste0(", ", primary_df_text(x)) else "",
-    ", p = ", format_p(primary_p(x)),
-    ci_text
-  )
+  paste0(primary_text(x), ci_text)
 }
 
 #' Summarize a testflow object

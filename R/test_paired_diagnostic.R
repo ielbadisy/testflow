@@ -114,8 +114,8 @@ testpaireddiagnostic <- function(data, test1, test2, reference, exact = FALSE, c
   pct <- function(x) paste0(format_stat(100 * x, 1), "%")
   txt <- function(i) paste0(comparison$measure[i], " was ", pct(comparison$test1[i]), " for ", t1, " and ", pct(comparison$test2[i]),
                             " for ", t2, " (difference ", pct(comparison$estimate[i]), ", ", primary_ci_level_text(out), " CI ",
-                            pct(comparison$conf.low[i]), " to ", pct(comparison$conf.high[i]), "; ", comparison$method[i], " p = ",
-                            format_p(comparison$p.value[i]), ").")
+                            pct(comparison$conf.low[i]), " to ", pct(comparison$conf.high[i]), "; ", comparison$method[i], " ",
+                            pstr(comparison$p.value[i]), ").")
   out$interpretation <- paste(txt(1), txt(2))
   out
 }

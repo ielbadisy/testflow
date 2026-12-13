@@ -31,11 +31,6 @@ meanci <- function(y) {
   data.frame(y = m, ymin = m - h, ymax = m + h)
 }
 wraplab <- function(w) function(x) vapply(x, function(s) paste(strwrap(s, w), collapse = "\n"), "")
-pstr <- function(p) {
-  if (is.na(p)) return("p not computable")
-  s <- format_p(p)
-  if (startsWith(s, "<")) paste("p <", substring(s, 2)) else paste("p =", s)
-}
 effstr <- function(e) {
   if (is.null(e) || !nrow(e)) return(NULL)
   ci <- if (!is.null(e$conf.low) && !is.na(e$conf.low[1]))

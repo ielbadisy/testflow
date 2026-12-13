@@ -61,8 +61,8 @@ res
 #> 
 #> Assumptions
 #> * Independence of observations: assumed: Assumed from study design.
-#> * Normality: sbp_3m (female): acceptable: Approximate normality looks reasonable. (method=Shapiro-Wilk; statistic=0.99; p=0.913)
-#> * Normality: sbp_3m (male): acceptable: Approximate normality looks reasonable. (method=Shapiro-Wilk; statistic=0.98; p=0.233)
+#> * Normality: sbp_3m (female): acceptable: Approximate normality looks reasonable. (method=Shapiro-Wilk; statistic=0.99; p = .913)
+#> * Normality: sbp_3m (male): acceptable: Approximate normality looks reasonable. (method=Shapiro-Wilk; statistic=0.98; p = .233)
 #> * Variance homogeneity: acceptable: Variance homogeneity looks reasonable. (method=Levene test; statistic=1.57)
 #> * Extreme outliers: warning: 4 potential outlier(s) flagged by IQR. (IQR rule, n = 4)
 #> * Variance ratio check: acceptable: Variance ratio looks reasonable. (method=F-test (var.test); statistic=1.27)
@@ -73,19 +73,19 @@ res
 #> 
 #> Result
 #> H0: the population mean of sbp_3m is equal across levels of sex.
-#> statistic = -1.93, df = 177.95, p = 0.056, 95% CI [-11.18, 0.13]
+#> t(177.95) = -1.93, p = .056, 95% CI [-11.18, 0.13]
 #> 
 #> Effect size
 #> Cohen's d: -0.29 [-0.58, 0.01], small
 #> Hedges' g: -0.28 [-0.58, 0.01], small
 #> 
 #> Report
-#> The two independent groups workflow for sbp_3m did not show a statistically significant result using Welch t-test, statistic = -1.93, df = 177.95, p = 0.056. The 95% confidence interval was [-11.18, 0.13]. The effect size was small (Cohen's d = -0.29). H0: the population mean of sbp_3m is equal across levels of sex.
+#> The two independent groups workflow for sbp_3m did not show a statistically significant result using Welch t-test, t(177.95) = -1.93, p = .056. The 95% confidence interval was [-11.18, 0.13]. The effect size was small (Cohen's d = -0.29). H0: the population mean of sbp_3m is equal across levels of sex.
 ```
 
 ``` r
 report(res)
-#> [1] "The two independent groups workflow for sbp_3m did not show a statistically significant result using Welch t-test, statistic = -1.93, df = 177.95, p = 0.056. The 95% confidence interval was [-11.18, 0.13]. The effect size was small (Cohen's d = -0.29). H0: the population mean of sbp_3m is equal across levels of sex."
+#> [1] "The two independent groups workflow for sbp_3m did not show a statistically significant result using Welch t-test, t(177.95) = -1.93, p = .056. The 95% confidence interval was [-11.18, 0.13]. The effect size was small (Cohen's d = -0.29). H0: the population mean of sbp_3m is equal across levels of sex."
 as.data.frame(res)
 #>     workflow                 design outcome group recommended_test
 #> 1 two_groups two independent groups  sbp_3m   sex     Welch t-test
@@ -130,25 +130,25 @@ paired
 #> 
 #> Assumptions
 #> * Independence of observations: assumed: Paired observations from the same subjects are assumed by design.
-#> * Normality: diff: acceptable: Approximate normality looks reasonable. (method=Shapiro-Wilk; statistic=0.99; p=0.557)
-#> * Symmetry of paired differences: acceptable: The deviations from the reference value look approximately symmetric. (method=Cabilio-Masaro test; statistic=0.47; p=0.635)
+#> * Normality: diff: acceptable: Approximate normality looks reasonable. (method=Shapiro-Wilk; statistic=0.99; p = .557)
+#> * Symmetry of paired differences: acceptable: The deviations from the reference value look approximately symmetric. (method=Cabilio-Masaro test; statistic=0.47; p = .635)
 #> * Extreme outliers: warning: 1 potential outlier(s) flagged by IQR. (IQR rule, n = 1)
 #> 
 #> Recommended test
 #> Paired t-test
-#> Paired t-test chosen: Shapiro-Wilk normality of the paired differences p = 0.557 (alpha = 0.05); normality looks acceptable.
+#> Paired t-test chosen: Shapiro-Wilk normality of the paired differences p = .557 (alpha = 0.05); normality looks acceptable.
 #> 
 #> Result
 #> H0: the mean paired difference (sbp_3m - sbp_baseline) equals 0.
-#> statistic = -9.20, df = 179.00, p = <0.001, 95% CI [-9.53, -6.16]
+#> t(179) = -9.20, p < .001, 95% CI [-9.53, -6.16]
 #> 
 #> Effect size
 #> Cohen's dz: -0.69, moderate
 #> 
 #> Report
-#> The paired measurements workflow for sbp_3m - sbp_baseline showed a statistically significant result using Paired t-test, statistic = -9.20, df = 179.00, p = <0.001. The 95% confidence interval was [-9.53, -6.16]. The effect size was moderate (Cohen's dz = -0.69). H0: the mean paired difference (sbp_3m - sbp_baseline) equals 0.
+#> The paired measurements workflow for sbp_3m - sbp_baseline showed a statistically significant result using Paired t-test, t(179) = -9.20, p < .001. The 95% confidence interval was [-9.53, -6.16]. The effect size was moderate (Cohen's dz = -0.69). H0: the mean paired difference (sbp_3m - sbp_baseline) equals 0.
 report(paired)
-#> [1] "The paired measurements workflow for sbp_3m - sbp_baseline showed a statistically significant result using Paired t-test, statistic = -9.20, df = 179.00, p = <0.001. The 95% confidence interval was [-9.53, -6.16]. The effect size was moderate (Cohen's dz = -0.69). H0: the mean paired difference (sbp_3m - sbp_baseline) equals 0."
+#> [1] "The paired measurements workflow for sbp_3m - sbp_baseline showed a statistically significant result using Paired t-test, t(179) = -9.20, p < .001. The 95% confidence interval was [-9.53, -6.16]. The effect size was moderate (Cohen's dz = -0.69). H0: the mean paired difference (sbp_3m - sbp_baseline) equals 0."
 as.data.frame(paired)
 #>   workflow              design               outcome group recommended_test
 #> 1   paired paired measurements sbp_3m - sbp_baseline  <NA>    Paired t-test
