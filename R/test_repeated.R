@@ -243,7 +243,7 @@ repeated_core <- function(data, outcome_nm, within_nm, id_nm, outcome_label = NU
     alt$mixed_anova <- add_eps(m, eb, df2 = m$den.df, rows = m$term != between_nm)
   }
   plt <- if (plot) {
-    sub <- if (is.null(between_nm)) plot_subtitle(recommendation, primary[1, ]) else termp("Mixed ANOVA", transform(alt$mixed_anova, p.value = ifelse(is.na(p.gg), p.value, p.gg)))
+    sub <- if (is.null(between_nm)) plot_subtitle(recommendation, primary[1, ]) else termp("Mixed ANOVA", with(alt, list(term = mixed_anova$term, p.value = ifelse(is.na(mixed_anova$p.gg), mixed_anova$p.value, mixed_anova$p.gg))))
     lab <- if (display_by_within) c("Measurement", "Value") else c(within_nm, outcome_nm)
     profile_plot(df, outcome_nm, within_nm, between_nm, id_nm, subtitle = sub, xlab = lab[1], ylab = lab[2],
                  caption = paste0("Faint lines: subjects; bold: mean and 95% CI.",
