@@ -24,7 +24,7 @@ STAT_SYMBOL <- c(
   "kendall|delong|kappa|roc / auc|wald z" = "z",
   "anova|f-test|linear regression|intraclass" = "F",
   "chi-?sq|kruskal|friedman|mcnemar|log-rank|likelihood-ratio|logistic|cox|trend|haenszel|proportion test" = "chi-square",
-  "t-test|t test|welch t|pearson|brunner" = "t"
+  "t-test|t test|welch t|pearson|brunner|bland-altman" = "t"
 )
 stat_symbol <- function(method) {
   hit <- vapply(names(STAT_SYMBOL), grepl, logical(1), x = tolower(method))
