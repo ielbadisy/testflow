@@ -2,6 +2,7 @@
 
 * Bug fix: in `testrepeated()` and `testrepeatedlong()`, the repeated-measures ANOVA and the mixed ANOVA used subjects with missing measures, which gave wrong degrees of freedom and listed terms twice. Every test now uses the subjects with all measures, as the Friedman and post hoc tests already did. The report and the plot say how many subjects that is. Results are unchanged when no measure is missing.
 * `testrepeated()` and `testrepeatedlong()` gain `method = c("auto", "anova", "friedman")` to fix the primary test in advance. The default stays `"auto"`.
+* With a `between` factor, the report gives the Greenhouse-Geisser p-values of the within-subject terms next to the uncorrected ones, and the plot shows the corrected ones. The numbers were already in `$alternative_tests$mixed_anova`.
 * `testmultinomial()` reports Cohen's w as its effect size. Before, it repeated the chi-square statistic.
 
 # testflow 1.1.21

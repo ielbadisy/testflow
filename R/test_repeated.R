@@ -243,10 +243,11 @@ repeated_core <- function(data, outcome_nm, within_nm, id_nm, outcome_label = NU
     alt$mixed_anova <- add_eps(m, eb, df2 = m$den.df, rows = m$term != between_nm)
   }
   plt <- if (plot) {
-    sub <- if (is.null(between_nm)) plot_subtitle(recommendation, primary[1, ]) else termp("Mixed ANOVA", alt$mixed_anova)
+    sub <- if (is.null(between_nm)) plot_subtitle(recommendation, primary[1, ]) else termp("Mixed ANOVA", transform(alt$mixed_anova, p.value = ifelse(is.na(p.gg), p.value, p.gg)))
     lab <- if (display_by_within) c("Measurement", "Value") else c(within_nm, outcome_nm)
     profile_plot(df, outcome_nm, within_nm, between_nm, id_nm, subtitle = sub, xlab = lab[1], ylab = lab[2],
-                 caption = paste0("Faint lines: subjects; bold: mean and 95% CI.", if (nzchar(dropped)) paste0("\nTests: ", dropped, ".")))
+                 caption = paste0("Faint lines: subjects; bold: mean and 95% CI.",
+                                  if (!is.null(between_nm) && ncol(complete) > 2) " Greenhouse-Geisser p values.", if (nzchar(dropped)) paste0("\nTests: ", dropped, ".")))
   } else NULL
   out <- new_testflow("repeated", "repeated numeric measurements", outcome_label, within_nm, id_nm, df, descriptives_numeric(df, outcome_nm, within_nm), assumption_checks(check_independence_note("Repeated measurements from the same subjects are assumed by design."), normality, sphericity), list(test = recommendation, rationale = if (method == "auto") recommend_rationale(recommendation, normality, alpha = alpha) else fixed_rationale(method)), primary, alt, posthoc = posthoc_tests, effect_size = effect, plot = plt, call = call, subclass = "repeated")
   out$interpretation <- paste0(make_report(out, alpha), if (nzchar(dropped)) paste0(" The tests use the ", dropped, "."))
@@ -261,7 +262,8 @@ repeated_core <- function(data, outcome_nm, within_nm, id_nm, outcome_label = NU
     m <- alt$mixed_anova
     out$interpretation <- paste0(
       out$interpretation, " Mixed (split-plot) ANOVA with between-subject factor ", between_nm, ": ",
-      paste0(m$term, ": ", mapply(function(s, a, b) stat_text("F", s, c(a, b)), m$statistic, m$parameter, m$den.df), ", ", pstr(m$p.value), collapse = "; "),
+      paste0(m$term, ": ", mapply(function(s, a, b) stat_text("F", s, c(a, b)), m$statistic, m$parameter, m$den.df), ", ", pstr(m$p.value),
+                                  ifelse(is.na(m$p.gg) | ncol(complete) < 3, "", paste0(" (", pstr(m$p.gg), " with the Greenhouse-Geisser correction)")), collapse = "; "),
       "."
     )
   }

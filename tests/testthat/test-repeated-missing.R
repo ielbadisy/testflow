@@ -25,3 +25,9 @@ test_that("the multinomial effect size is Cohen's w", {
   r <- testmultinomial(data.frame(x = rep(c("a", "b"), c(30, 70))), x, p = c(.5, .5), plot = FALSE)
   expect_equal(r$effect_size$estimate, 0.4)
 })
+
+test_that("the mixed ANOVA text gives the corrected p-values", {
+  r <- testrepeated(wide, c(X1, X2, X3), id = id, between = g, method = "anova"); m <- r$alternative_tests$mixed_anova
+  expect_match(report(r), paste0("(", pstr(m$p.gg[3]), " with the Greenhouse-Geisser correction)"), fixed = TRUE)
+  expect_match(r$plot$labels$subtitle, pstr(m$p.gg[3]), fixed = TRUE)
+})
