@@ -1,7 +1,7 @@
 test_that("testgroups recommends ANOVA and returns posthoc and effect size", {
   set.seed(4)
   dat <- .bt(y = rnorm(90), g = rep(c("a", "b", "c"), each = 30))
-  x <- testgroups(dat, y, g)
+  x <- testgroups(dat, y, g, method = "auto")
   expect_s3_class(x, "testflow_groups")
   expect_equal(x$recommended$test, "One-way ANOVA")
   expect_true(!is.null(x$posthoc))
@@ -13,7 +13,7 @@ test_that("testgroups recommends ANOVA and returns posthoc and effect size", {
 
 test_that("testgroups can recommend Kruskal", {
   dat <- .bt(y = c(rexp(25), rexp(25), rexp(25)), g = rep(c("a", "b", "c"), each = 25))
-  x <- testgroups(dat, y, g)
+  x <- testgroups(dat, y, g, method = "auto")
   expect_equal(x$recommended$test, "Kruskal-Wallis test")
   expect_equal(x$posthoc$method, "Pairwise Wilcoxon rank-sum tests (BH-adjusted)")
 })
@@ -24,7 +24,7 @@ test_that("testgroups selects Welch posthoc when variances differ", {
     y = c(rnorm(50, 0, 1), rnorm(50, 0.5, 4), rnorm(50, 1, 7)),
     g = rep(c("a", "b", "c"), each = 50)
   )
-  x <- testgroups(dat, y, g)
+  x <- testgroups(dat, y, g, method = "auto")
   expect_equal(x$recommended$test, "Welch ANOVA")
   expect_equal(x$posthoc$method, "Pairwise Welch t-tests (BH-adjusted)")
 })
@@ -41,7 +41,7 @@ test_that("Welch ANOVA and one-way ANOVA results show both degrees of freedom", 
   expect_match(format_primary_result(w), df_txt, fixed = TRUE)
   expect_match(report(w), df_txt, fixed = TRUE)
   set.seed(4)
-  a <- testgroups(y ~ g, data = data.frame(y = rnorm(90), g = rep(c("a", "b", "c"), each = 30)), plot = FALSE)
+  a <- testgroups(y ~ g, data = data.frame(y = rnorm(90), g = rep(c("a", "b", "c"), each = 30)), method = "anova", plot = FALSE)
   expect_equal(a$recommended$test, "One-way ANOVA")
   expect_match(format_primary_result(a), "F(2, 87) = ", fixed = TRUE)
 })

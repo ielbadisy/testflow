@@ -17,7 +17,7 @@ test_that("method fixes the repeated-measures test", {
   f <- \(m) testrepeated(wide, c(X1, X2, X3), id = id, plot = FALSE, method = m)
   expect_identical(f("friedman")$recommended$test, "Friedman test")
   expect_identical(f("anova")$recommended$test, "Repeated-measures ANOVA")
-  expect_match(f("friedman")$recommended$rationale, "Pre-specified")
+  expect_match(f("friedman")$recommended$rationale, "Fixed test")
   expect_equal(f("friedman")$primary_test$p.value, friedman.test(as.matrix(wide[1:3]))$p.value)
 })
 

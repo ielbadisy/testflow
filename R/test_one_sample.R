@@ -6,10 +6,9 @@
 #' @param alpha Significance level.
 #' @param plot Logical; include a ggplot object.
 #' @param na.rm Logical; remove missing values.
-#' @param method Primary test. `"auto"` (default) picks it from the pre-tests.
-#'   `"t"` or `"wilcoxon"` fixes it in advance, as a
-#'   pre-specified analysis plan would; the pre-tests are then descriptive
-#'   checks only. The
+#' @param method Primary test. `"t"` (default) or `"wilcoxon"` fixes it, and the
+#'   pre-tests are then descriptive checks only. `"auto"` picks it from the
+#'   pre-tests (the default before 1.2.0). The
 #'   `"auto"` choice can switch from a test of means to a rank test, which
 #'   answers a different question.
 #' @return A `testflow` object with class `testflow_one_sample`. The object is
@@ -34,7 +33,7 @@
 #' \emph{Biometrics Bulletin}, 1(6), 80-83.
 #' @export
 testonesample <- function(data, outcome, mu = 0, alternative = c("two.sided", "less", "greater"), alpha = 0.05, plot = TRUE, na.rm = TRUE,
-                          method = c("auto", "t", "wilcoxon")) {
+                          method = c("t", "wilcoxon", "auto")) {
   method <- match.arg(method)
   alternative <- match.arg(alternative)
   outcome_nm <- rlang::as_name(rlang::ensym(outcome))

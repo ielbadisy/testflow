@@ -77,7 +77,7 @@ test_that("testgroups lets the user pick the post hoc method (Tukey, Games-Howel
   expect_equal(tk$table$estimate, unname(ref[, "diff"]), tolerance = 1e-10)
   expect_equal(paste(tk$table$group2, tk$table$group1, sep = "-"), rownames(ref))
   expect_null(testgroups(change ~ Treat, data = d, posthoc = FALSE, plot = FALSE)$posthoc)
-  expect_equal(testgroups(change ~ Treat, data = d, posthoc = TRUE, plot = FALSE)$posthoc$method,
+  expect_equal(testgroups(change ~ Treat, data = d, posthoc = TRUE, method = "kruskal", plot = FALSE)$posthoc$method,
                "Pairwise Wilcoxon rank-sum tests (BH-adjusted)")
   skip_if_not_installed("PMCMRplus")
   gh <- testgroups(change ~ Treat, data = d, posthoc = "gameshowell", plot = FALSE)$posthoc
@@ -102,7 +102,7 @@ test_that("testdunn matches kwAllPairsDunnTest with ties", {
 
 test_that("Kruskal-Wallis effect sizes are labelled eta^2_H and epsilon^2_H", {
   d <- an()
-  e <- testgroups(change ~ Treat, data = d, plot = FALSE)$effect_size
+  e <- testgroups(change ~ Treat, data = d, method = "kruskal", plot = FALSE)$effect_size
   h <- unname(kruskal.test(change ~ Treat, d)$statistic)
   expect_equal(e$name, c("Kruskal eta squared (H)", "Kruskal epsilon squared (H)"))
   expect_equal(e$estimate, c((h - 2) / 69, h / 71))
@@ -114,7 +114,7 @@ test_that("Kruskal-Wallis effect sizes are labelled eta^2_H and epsilon^2_H", {
 test_that("testpaired adds the matched-pairs rank-biserial r_c for the Wilcoxon test", {
   skip_if_not_installed("effectsize")
   d <- subset(MASS::anorexia, Treat == "CBT")
-  e <- testpaired(Postwt ~ Prewt, data = d, plot = FALSE)$effect_size
+  e <- testpaired(Postwt ~ Prewt, data = d, method = "wilcoxon", plot = FALSE)$effect_size
   expect_equal(e$name, c("Cohen's dz", "Matched-pairs rank-biserial r"))
   expect_equal(e$estimate[2], effectsize::rank_biserial(d$Postwt, d$Prewt, paired = TRUE)$r_rank_biserial,
                tolerance = 1e-8)

@@ -22,7 +22,7 @@ test_that("sumtab adds one p-value and selected test per variable", {
     g = rep(c("A", "B"), each = 40)
   )
 
-  out <- sumtab(~ y + x | g, dat, p_value = TRUE)
+  out <- sumtab(~ y + x | g, dat, p_value = TRUE, method = "auto")
 
   expect_true(all(c("p.value", "test") %in% names(out)))
   expect_equal(out$test[out$variable == "y"][1], "Student independent t-test")
@@ -37,7 +37,7 @@ test_that("sumtab selects multi-group numeric tests", {
     g = rep(c("A", "B", "C"), each = 30)
   )
 
-  out <- sumtab(~ y | g, dat, p_value = TRUE)
+  out <- sumtab(~ y | g, dat, p_value = TRUE, method = "auto")
 
   expect_equal(out$test[1], "One-way ANOVA")
   expect_false(is.na(out$p.value[1]))
@@ -103,5 +103,5 @@ test_that("sumtab method fixes the numeric test for every variable", {
   expect_equal(p(two$welch)[1], testtwogroups(y ~ g, d, plot = FALSE)$primary_test$p.value, tolerance = 1e-6)
   multi <- vapply(c("welch", "student", "wilcoxon"), function(m) sumtab(~ y | k, d, p_value = TRUE, method = m)$test[1], "")
   expect_equal(unname(multi), c("Welch ANOVA", "One-way ANOVA", "Kruskal-Wallis test"))
-  expect_identical(sumtab(~ y + z | g, d, p_value = TRUE), sumtab(~ y + z | g, d, p_value = TRUE, method = "auto"))
+  expect_identical(sumtab(~ y + z | g, d, p_value = TRUE), sumtab(~ y + z | g, d, p_value = TRUE, method = "welch"))
 })

@@ -24,7 +24,7 @@ test_that("testrepeated uses Friedman and paired Wilcoxon when normality fails",
     t2 = rexp(30, 0.8),
     t3 = rexp(30, 0.6)
   )
-  x <- testrepeated(dat, c(t1, t2, t3), id = id)
+  x <- testrepeated(dat, c(t1, t2, t3), id = id, method = "auto")
   ref <- stats::friedman.test(as.matrix(dat[, c("t1", "t2", "t3")]))
   expect_equal(x$recommended$test, "Friedman test")
   expect_equal(x$primary_test$p.value[1], ref$p.value)

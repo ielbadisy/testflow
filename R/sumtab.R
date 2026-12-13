@@ -29,19 +29,18 @@
 #'   variables use the multinomial SMD of Yang and Dalton (2012),
 #'   \eqn{\sqrt{T^\top S^{-1} T}}. Both match `tableone::ExtractSmd()`.
 #'   Default `FALSE`.
-#' @param method Test for the numeric variables. `"auto"` (default) picks it
-#'   per variable from normality and Levene pre-tests, so the rows of one table
-#'   can mix tests of means and rank tests. `"welch"` (Welch t-test or Welch
-#'   ANOVA), `"student"` (Student t-test or one-way ANOVA) or `"wilcoxon"`
-#'   (Wilcoxon rank-sum or Kruskal-Wallis) fixes the same test for every
-#'   numeric variable. [testtwogroups()] defaults to `"welch"`, so use
-#'   `method = "welch"` here to get the same p-values.
+#' @param method Test for the numeric variables. `"welch"` (default, Welch
+#'   t-test or Welch ANOVA), `"student"` (Student t-test or one-way ANOVA) or
+#'   `"wilcoxon"` (Wilcoxon rank-sum or Kruskal-Wallis) fixes the same test for
+#'   every numeric variable. `"auto"` (the default before 1.2.0) picks it per
+#'   variable from normality and Levene pre-tests, so the rows of one table can
+#'   mix tests of means and rank tests.
 #' @return A basetable with one row per numeric variable and one row per
 #'   categorical level.
 #' @examples
 #' dat <- makecardiodata(80, seed = 1)
 #' sumtab(~ age + sex | treatment, dat, p_value = TRUE)
-#' sumtab(~ age + sex | treatment, dat, p_value = TRUE, method = "welch")
+#' sumtab(~ age + sex | treatment, dat, p_value = TRUE, method = "wilcoxon")
 #' @export
 sumtab <- function(
   formula,
@@ -54,7 +53,7 @@ sumtab <- function(
   fisher_threshold = 5,
   na.rm = TRUE,
   smd = FALSE,
-  method = c("auto", "welch", "student", "wilcoxon")
+  method = c("welch", "student", "wilcoxon", "auto")
 ) {
   method <- match.arg(method)
   parsed <- parse_sumtab_formula(tf_formula_arg(substitute(formula), parent.frame()))

@@ -14,7 +14,7 @@ testgroups(
   plot = TRUE,
   na.rm = TRUE,
   p.adjust.method = "BH",
-  method = c("auto", "anova", "welch", "kruskal")
+  method = c("welch", "anova", "kruskal", "auto")
 )
 }
 \arguments{
@@ -44,10 +44,9 @@ or \code{"dscf"} (Dwass-Steel-Critchlow-Fligner test) fixes the method;
 \code{"conover"} post hoc tests (Tukey, Games-Howell and DSCF carry their own
 studentized-range adjustment).}
 
-\item{method}{Primary test. \code{"auto"} (default) picks it from the pre-tests.
-\code{"anova"}, \code{"welch"} or \code{"kruskal"} fixes it in advance, as a
-pre-specified analysis plan would; the pre-tests are then descriptive
-checks only. The
+\item{method}{Primary test. \code{"welch"} (default, Welch ANOVA), \code{"anova"} or
+\code{"kruskal"} fixes it, and the pre-tests are then descriptive checks only.
+\code{"auto"} picks it from the pre-tests (the default before 1.2.0). The
 \code{"auto"} choice can switch from a test of means to a rank test, which
 answers a different question.}
 }

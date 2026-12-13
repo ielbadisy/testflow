@@ -8,7 +8,7 @@ testcorrelation(
   formula,
   data,
   y = NULL,
-  method = c("auto", "pearson", "spearman", "kendall"),
+  method = c("pearson", "spearman", "kendall", "auto"),
   alpha = 0.05,
   plot = TRUE,
   na.rm = TRUE,
@@ -22,7 +22,8 @@ testcorrelation(
 
 \item{y}{Second numeric column. Optional when using formula style.}
 
-\item{method}{Correlation method or \code{"auto"}. Only \code{"auto"} runs the
+\item{method}{Correlation method: \code{"pearson"} (default), \code{"spearman"},
+\code{"kendall"} or \code{"auto"} (the default before 1.2.0). Only \code{"auto"} runs the
 Shapiro-Wilk pre-test (to choose Pearson or Spearman); a given method
 reports normality as "not checked". Shapiro-Wilk is never run for
 n > 5000 (normality is then "not checked"; use a Q-Q plot).}

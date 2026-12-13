@@ -27,9 +27,9 @@
 #' @param p.adjust.method Multiplicity adjustment passed to [stats::p.adjust()]
 #'   for the `"t"`, `"wilcoxon"` and `"conover"` post hoc tests (Nemenyi
 #'   carries its own studentized-range adjustment).
-#' @param method Primary test. `"auto"` (default) picks it from the normality
-#'   pre-tests. `"anova"` (repeated-measures ANOVA) or `"friedman"` fixes it in
-#'   advance, and the pre-tests are then descriptive only.
+#' @param method Primary test. `"anova"` (default, repeated-measures ANOVA) or
+#'   `"friedman"` fixes it, and the pre-tests are then descriptive checks only.
+#'   `"auto"` picks it from the normality pre-tests (the default before 1.2.0).
 #' @return A `testflow` object with class `testflow_repeated`. The object is a
 #' list containing long-form repeated-measures data, numeric descriptives,
 #' assumption checks, recommended repeated-measures ANOVA or Friedman test,
@@ -93,7 +93,7 @@
 testrepeated <- function(data, measures, id = NULL, between = NULL, alpha = 0.05, plot = TRUE, na.rm = TRUE,
                          times = NULL, xlab, ylab, legendtitle,
                          posthoc = c("auto", "t", "wilcoxon", "nemenyi", "conover", "none"),
-                         p.adjust.method = "BH", method = c("auto", "anova", "friedman")) {
+                         p.adjust.method = "BH", method = c("anova", "friedman", "auto")) {
   measure_nms <- tidyselect_names(data, {{ measures }})
   warn_if_two_measures_repeated(measure_nms)
   id_nm <- if (missing(id) || is.null(substitute(id))) ".testflow_id" else rlang::as_name(rlang::ensym(id))
@@ -145,9 +145,9 @@ relabel <- function(p, ...) {
 #' @param p.adjust.method Multiplicity adjustment passed to [stats::p.adjust()]
 #'   for the `"t"`, `"wilcoxon"` and `"conover"` post hoc tests (Nemenyi
 #'   carries its own studentized-range adjustment).
-#' @param method Primary test. `"auto"` (default) picks it from the normality
-#'   pre-tests. `"anova"` (repeated-measures ANOVA) or `"friedman"` fixes it in
-#'   advance, and the pre-tests are then descriptive only.
+#' @param method Primary test. `"anova"` (default, repeated-measures ANOVA) or
+#'   `"friedman"` fixes it, and the pre-tests are then descriptive checks only.
+#'   `"auto"` picks it from the normality pre-tests (the default before 1.2.0).
 #' @return A `testflow` object with class `testflow_repeated`. The object is a
 #' list containing the cleaned long-format data, numeric descriptives,
 #' assumption checks, recommended repeated-measures ANOVA or Friedman test,
@@ -168,7 +168,7 @@ relabel <- function(p, ...) {
 testrepeatedlong <- function(data, outcome, within, id, between = NULL, alpha = 0.05, plot = TRUE, na.rm = TRUE,
                              xlab, ylab, legendtitle,
                              posthoc = c("auto", "t", "wilcoxon", "nemenyi", "conover", "none"),
-                             p.adjust.method = "BH", method = c("auto", "anova", "friedman")) {
+                             p.adjust.method = "BH", method = c("anova", "friedman", "auto")) {
   outcome_nm <- rlang::as_name(rlang::ensym(outcome))
   within_nm <- rlang::as_name(rlang::ensym(within))
   id_nm <- rlang::as_name(rlang::ensym(id))

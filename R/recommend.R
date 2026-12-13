@@ -56,6 +56,6 @@ recommend_rationale <- function(test, normality, variance = NULL, alpha = 0.05, 
   )
 }
 
-fixed_rationale <- function(method) {
-  paste0("Pre-specified test (method = \"", method, "\"); pre-tests are descriptive only.")
+fixed_rationale <- function(method, checks = TRUE) {
+  paste0("Fixed test (method = \"", method, "\"), not chosen from the data", if (checks) "; pre-tests are descriptive only", ".")
 }
