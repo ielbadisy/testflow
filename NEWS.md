@@ -1,3 +1,7 @@
+# testflow 1.1.21
+
+* The `testblandaltman()` report writes the test of the bias as `t(44) = 1.28` instead of `statistic = 1.28`.
+
 # testflow 1.1.20
 
 * `testtwogroups()` gains `method = "brunnermunzel"`, the Brunner-Munzel test of whether one group tends to have larger values (probability of superiority different from 0.5). It does not assume equal spread. The result gives the probability of superiority with its t-based confidence interval and names the reference group. It must be requested: `"auto"` never picks it. Statistic, df, p-value and interval agree with `lawstat::brunner.munzel.test()` to 1e-10. The test is also in `$alternative_tests$brunner_munzel` of every `testtwogroups()` result.

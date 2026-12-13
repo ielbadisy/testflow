@@ -28,3 +28,8 @@ test_that("no report or printed result keeps the old wording", {
               testfactorial(sbp_3m ~ sex * treatment, d, plot = FALSE))
   for (x in out) expect_no_match(paste(c(report(x), capture.output(print(x))), collapse = "\n"), "= <|df = |p = 0\\.")
 })
+
+test_that("the Bland-Altman bias test is written as a t test", {
+  d <- data.frame(a = c(10, 12, 15, 11, 18), b = c(9, 13, 13, 10, 16))
+  expect_match(report(testblandaltman(d, a, b, plot = FALSE)), sprintf("t(4) = %.2f", t.test(d$a, d$b, paired = TRUE)$statistic), fixed = TRUE)
+})
