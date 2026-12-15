@@ -31,7 +31,8 @@ supplied.}
 
 \item{digits}{Number of digits for summary statistics.}
 
-\item{p_digits}{Number of digits for formatted p-values.}
+\item{p_digits}{Number of digits for p-values in the printed table. The
+\code{p.value} column itself is stored unrounded (numeric).}
 
 \item{alpha}{Significance level used by automatic test selection.}
 
@@ -39,8 +40,8 @@ supplied.}
 
 \item{na.rm}{Logical; remove missing values before summaries and tests.}
 
-\item{smd}{Logical; add an \code{SMD} column (absolute standardised mean
-difference, 3 decimals, on each variable's first row) when the grouping
+\item{smd}{Logical; add a numeric \code{SMD} column (absolute standardised mean
+difference, unrounded, printed with 3 decimals, on each variable's first row) when the grouping
 variable has exactly two levels. Numeric variables use
 \eqn{|\bar x_2 - \bar x_1| / \sqrt{(s_1^2 + s_2^2)/2}}; categorical
 variables use the multinomial SMD of Yang and Dalton (2012),
@@ -56,7 +57,9 @@ mix tests of means and rank tests.}
 }
 \value{
 A basetable with one row per numeric variable and one row per
-categorical level.
+categorical level. The \code{p.value} and \code{SMD} columns are numeric (on each
+variable's first row, \code{NA} elsewhere); they are formatted only when
+printed (\code{p_digits} for p, 3 decimals for SMD).
 }
 \description{
 Builds a compact table of descriptive summaries using a formula interface.

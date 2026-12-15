@@ -23,7 +23,8 @@ A \code{testflow} object with class \code{testflow_icc}. The object is a
 list containing the cleaned long-format data, descriptive statistics, the
 F-test for ICC(2,1) as the primary result with null hypothesis, a table
 of the one-way (ICC1), two-way random/absolute-agreement (ICC2), and
-two-way fixed/consistency (ICC3) estimates with confidence intervals,
+two-way fixed/consistency (ICC3) estimates with confidence intervals, in
+their single-measure (ICC(.,1)) and average-measure (ICC(.,k)) forms,
 ICC(2,1) as the effect size, optional \code{ggplot}, original call, and report
 text.
 }
@@ -39,6 +40,14 @@ ANOVA decompositions of the \eqn{n} subjects by \eqn{k} raters:
 \quad\text{(two-way random, absolute agreement)}}
 \deqn{ICC(3,1) = \frac{BMS-EMS}{BMS+(k-1)EMS}
 \quad\text{(two-way fixed, consistency)}}
+
+The average-measure forms give the reliability of the mean of the
+\eqn{k} ratings, the Spearman-Brown step-up of the single-measure value,
+\eqn{ICC(.,k) = k\,ICC(.,1)/(1 + (k-1)ICC(.,1))}, for example
+\eqn{ICC(1,k) = (BMS-WMS)/BMS} and \eqn{ICC(3,k) = (BMS-EMS)/BMS}. Use
+them when the score in practice is the average over the \eqn{k} raters;
+their intervals are the step-up of the single-measure bounds, as in
+\code{psych::ICC()}, and their F tests are those of the single-measure forms.
 
 ICC(2,1) (absolute agreement, allowing raters to differ systematically)
 is reported as the primary/effect-size estimate, following the

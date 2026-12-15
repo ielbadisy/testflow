@@ -23,4 +23,9 @@ Summarize a testflow object.
 \details{
 Console colors follow the same \code{testflow.cli_colors} option used by
 \code{\link[=print.testflow]{print.testflow()}}.
+
+The printed interval is labelled with the level stored in the primary test
+(\code{conf.level}, e.g. 90\% for an equivalence TOST), "one-sided" when one bound
+is infinite (non-inferiority), and is left out when the test gives no
+interval. F tests with two degrees of freedom (Welch ANOVA) print both.
 }

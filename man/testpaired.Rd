@@ -51,7 +51,9 @@ with null hypothesis, alternative test results, effect size, optional
 \verb{$effect_size} always starts with Cohen's dz. When the primary test is the
 Wilcoxon signed-rank test, a second row gives the matched-pairs
 rank-biserial correlation r_c = (T+ - T-) / (T+ + T-) (ranks of the
-non-zero |after - before|), the effect size that matches that test.
+non-zero |after - before|), the effect size that matches that test. Its
+magnitude uses the 0.1 / 0.3 / 0.5 thresholds for |r_c| (negligible,
+small, moderate, large).
 }
 \description{
 Compare paired before and after numeric measurements

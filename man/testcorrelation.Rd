@@ -12,7 +12,8 @@ testcorrelation(
   alpha = 0.05,
   plot = TRUE,
   na.rm = TRUE,
-  covariates = NULL
+  covariates = NULL,
+  alternative = c("two.sided", "greater", "less")
 )
 }
 \arguments{
@@ -41,7 +42,14 @@ When given, the primary result is the partial correlation of \code{y} and
 Spearman). Its t test has \eqn{n - 2 - k} df for \eqn{k} covariate
 columns and the Fisher-z interval uses SE \eqn{1/\sqrt{n - 3 - k}}.
 The marginal result moves to \verb{$alternative_tests$marginal}. Kendall is
-not supported. Default \code{NULL} keeps the marginal analysis.}
+not supported. Default \code{NULL} keeps the marginal analysis. The
+assumption checks and the method comparison table still describe the
+marginal variables; they are labelled "(marginal)".}
+
+\item{alternative}{Alternative hypothesis: \code{"two.sided"} (default),
+\code{"greater"} (positive correlation) or \code{"less"} (negative correlation),
+passed to \code{\link[stats:cor.test]{stats::cor.test()}} for every method and used by the partial
+correlation test. A one-sided test gives a one-sided interval.}
 }
 \value{
 A \code{testflow} object with class \code{testflow_correlation}. The object is
@@ -52,6 +60,19 @@ effect size, optional \code{ggplot}, original call, and report text.
 }
 \description{
 Test correlation between two numeric variables
+}
+\details{
+\verb{$primary_test$statistic} is the statistic of \code{\link[stats:cor.test]{stats::cor.test()}}: t on
+n - 2 df for Pearson, z (normal approximation) for Kendall, and for
+Spearman Hotelling-Pabst S, the sum of squared rank differences
+\eqn{S = \sum_i d_i^2 = (n^3 - n)(1 - \rho_s)/6}, with no df
+(\code{parameter} is \code{NA}). S is large and has no reference distribution to
+read by eye; report rho and the p value.
+
+The effect size is Pearson's r, Spearman's rho or Kendall's tau. Its
+magnitude label uses Cohen's 0.1, 0.3, 0.5 cut-offs for r and rho; tau is
+first put on the r scale with \eqn{r = \sin(\pi\tau/2)} (Greiner's
+relation), since tau is about two thirds of r for the same dependence.
 }
 \references{
 Pearson, K. (1895). Notes on regression and inheritance in the case of two

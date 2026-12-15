@@ -12,7 +12,8 @@
 \item{title, subtitle, caption}{Optional label overrides. Left out, the
 stored label is kept; a character value replaces it; \code{NULL} removes it.}
 
-\item{...}{Unused.}
+\item{...}{Unused. Any argument given here (e.g. \code{type = "posthoc"} on an
+object without a post hoc plot) is ignored with a warning.}
 }
 \value{
 The \code{ggplot} object stored in the \code{testflow} object, with the

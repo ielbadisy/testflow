@@ -9,7 +9,9 @@ makecardiodata(n = 180, seed = 2026)
 \arguments{
 \item{n}{Number of rows.}
 
-\item{seed}{Random seed.}
+\item{seed}{Random seed. It is set locally: the caller's random number
+stream (\code{.Random.seed}) is restored on exit, so calling
+\code{makecardiodata()} does not change later random draws.}
 }
 \value{
 A basetable with example numeric and categorical variables.

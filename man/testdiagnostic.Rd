@@ -11,7 +11,9 @@ testdiagnostic(
   alpha = 0.05,
   plot = TRUE,
   na.rm = TRUE,
-  ci = c("exact", "wilson")
+  ci = c("exact", "wilson"),
+  se0 = NULL,
+  sp0 = NULL
 )
 }
 \arguments{
@@ -32,6 +34,12 @@ alphabetically second level is treated as "positive").}
 \item{ci}{Interval for sensitivity, specificity, predictive values and
 accuracy: \code{"exact"} (Clopper-Pearson, default) or \code{"wilson"} (Wilson
 score interval, narrower and closer to nominal coverage on average).}
+
+\item{se0, sp0}{Optional target sensitivity and specificity (single values
+in (0, 1)). Each gives a one-sided exact binomial test of
+\eqn{H_0: Se \le se_0} (or \eqn{Sp \le sp_0}) against the target being
+exceeded, stored in \verb{$alternative_tests$targets} and added to the report.
+Default \code{NULL} (no target test).}
 }
 \value{
 A \code{testflow} object with class \code{testflow_diagnostic}. The object
@@ -61,8 +69,19 @@ closed-form log-scale interval of Simel, Samsa & Matchar (1991):
 \deqn{SE[\log LR^+] = \sqrt{\frac1{TP}-\frac1{TP+FN}+\frac1{FP}-\frac1{FP+TN}}}
 
 The primary test compares overall accuracy to the no-information rate
-(the larger of the two reference-class proportions) via an exact binomial
-test, following the same convention as \code{caret::confusionMatrix()}.
+(the larger of the two reference-class proportions) via a one-sided exact
+binomial test, following the same convention as \code{caret::confusionMatrix()}:
+the statistic is the number of correct classifications (out of
+\verb{$primary_test$trials}), the p-value is one-sided (accuracy greater than
+the no-information rate) and the interval is the two-sided
+\eqn{1-\alpha} interval for accuracy (the same as in the diagnostic table).
+
+With \code{se0} and/or \code{sp0}, the target tests use the cases (for sensitivity)
+or the non-cases (for specificity) only:
+\eqn{P(X \ge TP \mid X \sim Bin(TP + FN, se_0))} and
+\eqn{P(X \ge TN \mid X \sim Bin(TN + FP, sp_0))}. They answer the usual
+design question of a diagnostic study, whether the test reaches the
+minimum acceptable sensitivity or specificity.
 }
 \references{
 Simel DL, Samsa GP, Matchar DB. Likelihood ratios with confidence:

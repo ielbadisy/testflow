@@ -5,15 +5,16 @@
 \title{Sample size planning for common trial designs}
 \usage{
 samplesize(
-  endpoint = c("continuous", "binary", "survival", "ordinal"),
+  endpoint = c("continuous", "binary", "survival", "ordinal", "multinomial"),
   design = c("parallel", "paired", "repeated"),
   objective = c("superiority", "noninferiority", "equivalence"),
   ...
 )
 }
 \arguments{
-\item{endpoint}{Endpoint family: \code{continuous}, \code{binary}, \code{survival}, or
-\code{ordinal}.}
+\item{endpoint}{Endpoint family: \code{continuous}, \code{binary}, \code{survival},
+\code{ordinal}, or \code{multinomial} (goodness of fit, \code{\link[=samplesizemultinomial]{samplesizemultinomial()}};
+\code{design} and \code{objective} are ignored).}
 
 \item{design}{Study design: \code{parallel}, \code{paired}, or \code{repeated}.}
 
@@ -23,11 +24,13 @@ samplesize(
 \item{...}{Endpoint-specific arguments passed to the selected helper.}
 }
 \value{
-A \code{sample_size} object.
+A \code{sample_size} object. Every \verb{samplesize*()} object fills both
+\code{n_per_group} (per arm; for one-group designs such as one sample, pairs
+or crossover subjects, the single group size) and \code{n_total}.
 }
 \description{
 \code{samplesize()} dispatches to endpoint-specific planning helpers for
-continuous, binary, survival, and ordinal planning problems.
+continuous, binary, survival, ordinal and multinomial planning problems.
 }
 \references{
 Julious SA. \emph{Sample Sizes for Clinical Trials}. Chapman & Hall/CRC; 2010.

@@ -27,7 +27,11 @@ samplesizecontinuous(
 
 \item{objective}{\code{superiority}, \code{noninferiority}, or \code{equivalence}.}
 
-\item{delta}{Effect size for superiority or equivalence margin.}
+\item{delta}{Superiority effect (mean difference to detect). For
+non-inferiority and equivalence, \code{delta} may give the expected
+difference (same as \code{expected_difference}); the margin goes in \code{margin}.
+Passing the margin as \code{delta} without \code{margin} still works but is
+deprecated (warning).}
 
 \item{sd}{Common between-subject standard deviation.}
 
@@ -36,7 +40,8 @@ paired designs, \code{sd} is used.}
 
 \item{expected_difference}{Planned treatment difference.}
 
-\item{margin}{Non-inferiority or equivalence margin.}
+\item{margin}{Non-inferiority or equivalence margin (positive). Required
+for \code{objective = "noninferiority"} and \code{"equivalence"}.}
 
 \item{alpha}{Type I error rate.}
 
@@ -80,10 +85,18 @@ Parallel non-inferiority, with \eqn{d_{NI} = \Delta + \delta}:
 Parallel equivalence, with \eqn{d_{EQ} = \delta - |\Delta|}:
 \deqn{n_{per\ group} \approx \frac{2\sigma^2(z_{1-\beta}+z_{1-\alpha})^2}{d_{EQ}^2}}
 
-Paired designs use the same forms with the standard deviation of the
-paired differences (\code{sd_diff}) in place of \eqn{\sigma}. Repeated designs
-(\code{n_time > 2}) plan on an effective standard deviation derived from a
-compound-symmetry working correlation.
+Paired designs are one-sample problems on the differences: the same forms
+with the factor \eqn{2\sigma^2} replaced by \eqn{\sigma_d^2}, the variance
+of the paired differences (\code{sd_diff}). For paired equivalence this is the
+one-sample TOST size, as \code{PowerTOST::sampleN.TOST(design = "paired")}
+with \code{CV = sd_diff / sqrt(2)} on the additive scale.
+
+Repeated designs (\code{n_time > 2}) plan a one-sample shift \code{delta} in each
+subject's mean over the \code{n_time} visits, tested against 0. The planning SD
+is the SD of that subject mean under compound symmetry,
+\eqn{\sigma\sqrt{(1 + (k-1)\rho)/k}}, reported as the "effective SD of the
+subject mean". This is not a plan for a time effect or a time by group
+interaction.
 }
 \references{
 Julious SA. \emph{Sample Sizes for Clinical Trials}. Chapman & Hall/CRC; 2010.

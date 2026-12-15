@@ -13,7 +13,8 @@ testcategorical(
   plot = TRUE,
   na.rm = TRUE,
   biascorrect = FALSE,
-  event = NULL
+  event = NULL,
+  correct = FALSE
 )
 }
 \arguments{
@@ -38,6 +39,11 @@ Bergsma (2013) bias-corrected V is reported instead.}
 
 \item{event}{For 2 x 2 tables, the outcome level counted as the event.
 Default \code{NULL} uses the second level of the outcome.}
+
+\item{correct}{Logical; apply Yates' continuity correction to the 2 x 2
+chi-square test (as \code{stats::chisq.test(correct = )}). Default \code{FALSE}
+(uncorrected Pearson chi-square). Ignored for larger tables and for the
+effect sizes.}
 }
 \value{
 A \code{testflow} object with class \code{testflow_categorical}. The object is
@@ -61,6 +67,19 @@ says so. With a zero cell, 0.5 is added to every cell for RR and OR.
 }
 \description{
 Test association between two categorical variables
+}
+\details{
+The test is chosen from the expected counts: Pearson's chi-square when all
+expected counts are at least \code{fisher_threshold}, Fisher's exact test
+otherwise. \verb{$recommended$rationale} (printed under "Recommended test")
+names the rule and the smallest expected count.
+
+The headline effect size (\verb{$effect_size}) depends on the table. For a
+2 x 2 table it is the risk difference of the second group level versus the
+first, for the \code{event} level of the outcome, with its Newcombe interval;
+RR, OR and NNT stay in \verb{$alternative_tests$effect_measures}, and Cramer's V
+(phi) in \verb{$alternative_tests$cramers_v}. For larger tables it is Cramer's V
+(bias-corrected with \code{biascorrect = TRUE}).
 }
 \references{
 Pearson, K. (1900). On the criterion that a given system of deviations from

@@ -23,4 +23,8 @@ Console colors are enabled by default in interactive sessions. Use
 \code{options(testflow.cli_colors = FALSE)} to disable colors, or
 \code{options(testflow.cli_colors = TRUE)} to force colors in non-interactive
 output.
+
+Each assumption check is printed with its method, statistic and p value.
+The \verb{$assumptions} table stores the p value of every check (Shapiro-Wilk,
+Levene, variance-ratio F test, Bartlett, ...) in one column, \code{p_value}.
 }

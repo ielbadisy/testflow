@@ -25,7 +25,8 @@ samples.}
 
 \item{statistic}{\code{"mean"}, \code{"median"}, \code{"sd"}, \code{"var"}, \code{"trimmed"} (10\%
 trimmed mean), or a function of a numeric vector returning a scalar.
-With two groups the estimand is \verb{statistic(second level) - statistic(first level)} (or their ratio, see \code{contrast}).}
+With two groups the estimand is \verb{statistic(first level) - statistic(second level)} (or their ratio, see \code{contrast}), the same
+direction as \code{\link[=testtwogroups]{testtwogroups()}}. Before 1.2.2 it was second minus first.}
 
 \item{type}{Interval reported as the primary result: \code{"bca"} (default),
 \code{"percentile"}, \code{"basic"} or \code{"normal"}. All four are always in

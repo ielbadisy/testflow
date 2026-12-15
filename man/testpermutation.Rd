@@ -24,11 +24,13 @@ testpermutation(
 
 \item{statistic}{For two groups: \code{"mean"} (difference in means, default),
 \code{"median"} (difference in medians) or \code{"t"} (Welch t statistic), each
-as second level minus first level; for more than two groups the
+as first level minus second level, as in \code{\link[=testtwogroups]{testtwogroups()}} (before
+1.2.2: second minus first); for more than two groups the
 one-way ANOVA F statistic is used. A function \verb{function(y, g)}
 returning a scalar is also accepted.}
 
-\item{alternative}{\code{"two.sided"}, \code{"greater"} or \code{"less"} (two groups only).}
+\item{alternative}{\code{"two.sided"}, \code{"greater"} or \code{"less"} (two groups
+only); \code{"greater"} means larger values in the first level.}
 
 \item{B}{Number of Monte Carlo relabellings.}
 

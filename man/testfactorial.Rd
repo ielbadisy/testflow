@@ -24,11 +24,13 @@ testfactorial(
 \item{alpha}{Significance level.}
 
 \item{type}{Sums-of-squares type: \code{1} (sequential, base \code{aov()}), \code{2}, or
-\code{3} (via \code{car::Anova()}, required for \code{type = 2}/\code{3}). For unbalanced
+\code{3} (via \code{car::Anova()}, required for \code{type = 2}/\code{3}). Integer (\code{3L}) and
+character (\code{"3"}) values are accepted. For unbalanced
 designs these can give materially different p-values; \code{type = 2} is a
 reasonable default when there is no strong prior reason to test factors
-in a particular order. \code{type = 3} requires sum-to-zero contrasts, which
-this function sets automatically.}
+in a particular order. \code{type = 3} is always computed with sum-to-zero
+contrasts (\code{contr.sum}) on every factor, whatever the global
+\code{contrasts} option, as \code{afex::aov_car(type = 3)}.}
 
 \item{plot}{Logical; include a ggplot object.}
 
@@ -41,12 +43,35 @@ variance assumption checks, recommended factorial ANOVA, primary results,
 ANOVA table, effect size, optional \code{ggplot}, original call, and report text.
 \code{primary_test} has one row per model term (main effects and interactions)
 with columns \code{term}, \code{statistic} (F), \code{parameter} and \code{num.df} (term df),
-\code{den.df} (residual df), \code{p.value}, the term's eta squared, and its null
-hypothesis. Levene's test for variance homogeneity is computed across all
-design cells (every combination of factor levels).
+\code{den.df} (residual df), \code{p.value}, the term's partial eta squared, and its
+null hypothesis. \verb{$effect_size} has one row per term (\code{effect} names the
+term): partial eta squared with its magnitude; all rows are printed.
+\verb{$alternative_tests$effect_sizes} gives, per term, \code{eta.sq},
+\code{partial.eta.sq} and \code{generalized.eta.sq}. \verb{$descriptives} are by design
+cell (every combination of factor levels, \code{group} = \code{"level1:level2"}).
+Levene's test for variance homogeneity is computed across all design
+cells.
 }
 \description{
 Run a factorial ANOVA workflow
+}
+\details{
+Effect sizes. With \eqn{SS_t} the sum of squares of term \eqn{t} in the
+table of the chosen \code{type} and \eqn{SS_e} the residual sum of squares,
+partial eta squared is \eqn{SS_t / (SS_t + SS_e)}: the share of the
+variance not explained by the other terms that term \eqn{t} explains. It
+does not depend on the other terms' sums of squares, so it is the one
+reported. Eta squared is \eqn{SS_t / \sum SS}, the sum running over the
+terms and the residual of the same table. In a balanced design the sums
+of squares partition the total and eta squared is the share of the total
+variance explained by the term. With unequal cell sizes the Type II and
+Type III sums of squares no longer add up to the total sum of squares, so
+eta squared is then not a share of the total variance (it equals
+\code{effectsize::eta_squared(partial = FALSE)}, with the same caveat).
+Generalized eta squared (Olejnik and Algina 2003) equals partial eta
+squared when every factor is manipulated (between-subject) and there is
+no covariate, as here. Magnitude labels use the 0.01 / 0.06 / 0.14
+thresholds of Cohen (1988).
 }
 \references{
 Fisher, R. A. (1925). \emph{Statistical Methods for Research Workers}.
@@ -54,4 +79,8 @@ Oliver and Boyd.
 
 Cohen, J. (1988). \emph{Statistical Power Analysis for the Behavioral
 Sciences} (2nd ed.). Lawrence Erlbaum.
+
+Olejnik, S., and Algina, J. (2003). Generalized eta and omega squared
+statistics: measures of effect size for some common research designs.
+\emph{Psychological Methods}, 8(4), 434-447.
 }

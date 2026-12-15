@@ -20,7 +20,8 @@ testrepeatedcategorical(
 
 \item{measures}{Repeated binary columns selected with tidyselect syntax.}
 
-\item{id}{Optional subject identifier.}
+\item{id}{Deprecated and ignored: the data are wide, one row per subject,
+so rows already identify subjects. Supplying it gives a warning.}
 
 \item{alpha}{Significance level.}
 
@@ -45,6 +46,18 @@ hypothesis, pairwise McNemar post-hoc comparisons, effect size, optional
 }
 \description{
 Test repeated categorical measurements
+}
+\details{
+All measures are recoded on their common set of levels (the same coding as
+the plot), so a column with a single observed level keeps its meaning; the
+\code{event} level is coded 1. Cochran's Q tests that the responses are
+exchangeable across measures within subjects, which implies equal
+proportions; it does not test equal proportions alone when the
+correlations between measures differ.
+
+The effect size is Kendall's W computed as \eqn{Q / (n(k - 1))} (Kendall's
+W of the binary responses, Friedman with ties), labelled with the 0.1, 0.3,
+0.5 cut-offs.
 }
 \references{
 Cochran, W. G. (1950). The comparison of percentages in matched samples.

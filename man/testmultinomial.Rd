@@ -10,7 +10,8 @@ testmultinomial(
   p = NULL,
   alpha = 0.05,
   plot = TRUE,
-  na.rm = TRUE
+  na.rm = TRUE,
+  estimated = 0
 )
 }
 \arguments{
@@ -18,13 +19,17 @@ testmultinomial(
 
 \item{outcome}{Categorical outcome column.}
 
-\item{p}{Expected probabilities, or \code{NULL} for equal probabilities.}
+\item{p}{Expected probabilities, or \code{NULL} (default) for equal
+probabilities 1/k.}
 
 \item{alpha}{Significance level.}
 
 \item{plot}{Logical; include a ggplot object.}
 
 \item{na.rm}{Logical; remove missing values.}
+
+\item{estimated}{Number of parameters estimated from the same counts to
+build \code{p} (default 0). The df become \eqn{k - 1 -} \code{estimated}.}
 }
 \value{
 A \code{testflow} object with class \code{testflow_multinomial}. The object is
@@ -47,10 +52,27 @@ The chi-square test is in \verb{$primary_test} (\code{statistic}, \code{paramete
 expected counts and an exact binomial test of that category's proportion
 against its expected proportion (\code{p}), with Benjamini-Hochberg adjusted
 p-values (\code{p.adj}).
+
+When \code{p} comes from parameters estimated on the same counts (for example a
+binomial or Poisson fit), the null is composite and the reference
+distribution has \eqn{k - 1 - m} degrees of freedom, with \eqn{m} =
+\code{estimated} (Fisher 1924; Cramer 1946, Sec. 30.3), valid for estimates
+from the grouped data (multinomial ML or minimum chi-square). The
+statistic is unchanged; only the df and the p-value move, and the
+assumption checks say so. Same df as \code{vcd::goodfit()}.
+
+The null probabilities are stated in the null hypothesis (and so in the
+report): "equally likely" when \code{p = NULL}, otherwise the vector \code{p}.
 }
 \references{
 Pearson, K. (1900). On the criterion that a given system of deviations from
 the probable in the case of a correlated system of variables is such that it
 can be reasonably supposed to have arisen from random sampling.
 \emph{Philosophical Magazine}, 50(302), 157-175.
+
+Fisher, R. A. (1924). The conditions under which chi square measures the
+discrepancy between observation and hypothesis. \emph{Journal of the Royal
+Statistical Society}, 87(3), 442-450.
+
+Cramer, H. (1946). \emph{Mathematical Methods of Statistics}. Princeton.
 }

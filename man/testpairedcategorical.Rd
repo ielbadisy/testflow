@@ -11,7 +11,8 @@ testpairedcategorical(
   alpha = 0.05,
   plot = TRUE,
   na.rm = TRUE,
-  correct = TRUE
+  correct = TRUE,
+  exact = FALSE
 )
 }
 \arguments{
@@ -30,14 +31,42 @@ testpairedcategorical(
 \item{correct}{Logical; apply the continuity correction in McNemar's test,
 \eqn{\chi^2 = (|b - c| - 1)^2 / (b + c)}, where \code{b} and \code{c} are the
 discordant counts. Defaults to \code{TRUE} (as in \code{\link[stats:mcnemar.test]{stats::mcnemar.test()}});
-\code{FALSE} gives the uncorrected \eqn{(b - c)^2 / (b + c)}.}
+\code{FALSE} gives the uncorrected \eqn{(b - c)^2 / (b + c)}. Ignored when
+\code{exact = TRUE}.}
+
+\item{exact}{Logical; if \code{TRUE}, run the exact McNemar test: a two-sided
+binomial test of \eqn{n_{01}} successes in \eqn{n_{01} + n_{10}}
+discordant pairs with probability 1/2 (\code{stats::binom.test()}, as
+\code{exact2x2::mcnemar.exact()}). Default \code{FALSE} (chi-square McNemar test).}
 }
 \value{
 A \code{testflow} object with class \code{testflow_paired_categorical}. The
 object is a list containing the cleaned paired categorical data, categorical
-descriptives, assumption checks, McNemar test result, discordant-pair table,
-optional \code{ggplot}, original call, and report text.
+descriptives, assumption checks, McNemar test result with null hypothesis,
+discordant-pair table, effect sizes, optional \code{ggplot}, original call, and
+report text.
 }
 \description{
 Test paired categorical measurements
+}
+\details{
+Both columns are recoded on their common set of levels, so the table of
+pairs is always square. With levels \code{l1}, \code{l2} (second level = the
+"event"), \eqn{n_{01}} counts pairs \code{l1} before and \code{l2} after, and
+\eqn{n_{10}} the reverse. The null hypothesis is marginal homogeneity: the
+proportion of \code{l2} is the same before and after.
+
+\verb{$effect_size} has two rows. The marginal difference
+\eqn{d = (n_{01} - n_{10})/n}, the proportion of \code{l2} after minus before,
+with the Wald interval \eqn{d \pm z \sqrt{(n_{01} + n_{10})/n - d^2} / \sqrt{n}}
+(Agresti 2013, Sec. 11.1). The discordant (conditional) odds ratio
+\eqn{n_{01}/n_{10}} with the exact interval obtained from the
+Clopper-Pearson interval \eqn{(p_L, p_U)} of \eqn{n_{01}/(n_{01} + n_{10})}
+as \eqn{p/(1 - p)} (same as \code{exact2x2::mcnemar.exact()}).
+}
+\references{
+McNemar, Q. (1947). Note on the sampling error of the difference between
+correlated proportions or percentages. \emph{Psychometrika}, 12(2), 153-157.
+
+Agresti, A. (2013). \emph{Categorical Data Analysis} (3rd ed.). Wiley.
 }

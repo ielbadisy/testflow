@@ -17,7 +17,7 @@ samplesizesurvival(
   power = 0.9,
   allocation = 1,
   dropout = 0,
-  method = c("exponential", "ph_only"),
+  method = c("schoenfeld", "freedman", "exponential", "ph_only"),
   accrual_duration = NULL,
   follow_up = NULL
 )
@@ -49,7 +49,10 @@ is given; with neither, the size is the number of events.}
 
 \item{dropout}{Expected dropout proportion.}
 
-\item{method}{\code{exponential} or \code{ph_only}.}
+\item{method}{Events formula for superiority: \code{"schoenfeld"} (default;
+log-rank under proportional hazards, Schoenfeld 1981) or \code{"freedman"}
+(Freedman 1982). The old values \code{"exponential"} (= \code{"schoenfeld"}) and
+\code{"ph_only"} (= \code{"freedman"}) still work with a deprecation warning.}
 
 \item{accrual_duration}{Uniform accrual (enrollment) duration. When
 supplied together with \code{follow_up}, event probabilities account for
@@ -70,11 +73,11 @@ With \eqn{z_{1-\beta}} and \eqn{z_{1-\alpha/2}} (or \eqn{z_{1-\alpha}} for
 one-sided designs) standard normal quantiles and \eqn{HR} the planned
 hazard ratio:
 
-Superiority, exponential survival:
+Superiority, Schoenfeld (\code{method = "schoenfeld"}):
 \deqn{D_{total} = \frac{4(z_{1-\alpha/2}+z_{1-\beta})^2}{[\log(HR)]^2}}
 
-Superiority, proportional-hazards-only approximation:
-\deqn{D_{total} = \frac{2(HR+1)^2(z_{1-\alpha/2}+z_{1-\beta})^2}{(HR-1)^2}}
+Superiority, Freedman (\code{method = "freedman"}):
+\deqn{D_{total} = \frac{(HR+1)^2(z_{1-\alpha/2}+z_{1-\beta})^2}{(HR-1)^2}}
 
 Non-inferiority, with \eqn{d_{NI} = \log(HR_M) - \log(HR)}:
 \deqn{D_{total} \approx \frac{4(z_{1-\alpha}+z_{1-\beta})^2}{d_{NI}^2}}
@@ -87,6 +90,12 @@ Required total events \eqn{D_{total}} are converted to a total sample size
 using the planned survival probabilities \eqn{S_A(t), S_B(t)} under equal
 allocation:
 \deqn{N_{total} = \frac{2D_{total}}{(1-S_A(t))+(1-S_B(t))}}
+After dropout inflation each arm gets \eqn{\lceil N_{total}/2 \rceil}, so
+\code{n_per_group} has two equal arms and \code{n_total} is their (even) sum.
+
+Without \code{survival_a} only the events can be computed: \code{n_total},
+\code{n_per_group} and \code{n} are \code{NA}, \code{required_events} holds the events and a
+message says so.
 
 When \code{accrual_duration} (\eqn{R}) and \code{follow_up} are supplied, subjects
 are assumed to enroll uniformly over \eqn{[0, R]} and survival is assumed
@@ -99,4 +108,10 @@ as \eqn{R \to 0} (instantaneous accrual).
 }
 \references{
 Julious SA. \emph{Sample Sizes for Clinical Trials}. Chapman & Hall/CRC; 2010.
+
+Schoenfeld D. The asymptotic properties of nonparametric tests for comparing survival distributions.
+\emph{Biometrika}. 1981;68(1):316-319.
+
+Freedman LS. Tables of the number of patients required in clinical trials using the logrank test.
+\emph{Statistics in Medicine}. 1982;1(2):121-129.
 }
