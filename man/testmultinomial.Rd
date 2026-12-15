@@ -61,6 +61,14 @@ from the grouped data (multinomial ML or minimum chi-square). The
 statistic is unchanged; only the df and the p-value move, and the
 assumption checks say so. Same df as \code{vcd::goodfit()}.
 
+The effect size is Cohen's \eqn{w = \sqrt{\chi^2 / n}} with a
+\eqn{1 - \alpha} confidence interval from the noncentral chi-square on the
+test's df: the noncentralities \eqn{\lambda_L, \lambda_U} at which the
+observed \eqn{\chi^2} is the \eqn{1 - \alpha/2} and \eqn{\alpha/2}
+quantile (0 when not attainable) give \eqn{w = \sqrt{\lambda / n}},
+capped at the largest possible \eqn{\sqrt{1/\min(p) - 1}}; as
+\code{effectsize::cohens_w(p = , alternative = "two.sided")}.
+
 The null probabilities are stated in the null hypothesis (and so in the
 report): "equally likely" when \code{p = NULL}, otherwise the vector \code{p}.
 }

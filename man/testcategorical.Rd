@@ -80,6 +80,19 @@ first, for the \code{event} level of the outcome, with its Newcombe interval;
 RR, OR and NNT stay in \verb{$alternative_tests$effect_measures}, and Cramer's V
 (phi) in \verb{$alternative_tests$cramers_v}. For larger tables it is Cramer's V
 (bias-corrected with \code{biascorrect = TRUE}).
+
+Cohen's w, \eqn{w = \sqrt{\chi^2 / n}} (uncorrected Pearson chi-square),
+is in \verb{$alternative_tests$cohens_w} for every table, with a
+\eqn{1 - \alpha} confidence interval from the noncentral chi-square
+distribution: the noncentralities \eqn{\lambda_L, \lambda_U} at which the
+observed \eqn{\chi^2} is the \eqn{1 - \alpha/2} and \eqn{\alpha/2}
+quantile of \eqn{\chi^2_{df}(\lambda)} (0 when not attainable) give
+\eqn{w = \sqrt{\lambda / n}}, capped at the largest possible
+\eqn{\sqrt{\min(r, c) - 1}}. The same interval divided by
+\eqn{\sqrt{\min(r, c) - 1}} is the CI of Cramer's V (not for the
+bias-corrected V). These are the intervals of
+\code{effectsize::cohens_w()} and \code{effectsize::cramers_v()} with
+\code{alternative = "two.sided"}.
 }
 \references{
 Pearson, K. (1900). On the criterion that a given system of deviations from
