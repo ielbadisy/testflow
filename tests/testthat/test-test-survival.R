@@ -26,7 +26,7 @@ test_that("testsurvival matches survdiff() and a companion coxph() exactly", {
   expect_true(grepl("Hazard ratio", report(x), fixed = TRUE))
 })
 
-test_that("testsurvival requires exactly two groups", {
+test_that("testsurvival handles more than two groups like survdiff", {
   set.seed(2)
   n <- 60
   dat <- .bt(
@@ -34,7 +34,10 @@ test_that("testsurvival requires exactly two groups", {
     status = rbinom(n, 1, 0.7),
     group = sample(c("A", "B", "C"), n, replace = TRUE)
   )
-  expect_error(testsurvival(survival::Surv(time, status) ~ group, data = dat), "exactly two")
+  x <- testsurvival(survival::Surv(time, status) ~ group, data = dat, plot = FALSE)
+  expect_equal(x$primary_test$statistic, survival::survdiff(survival::Surv(time, status) ~ group, data = dat)$chisq)
+  expect_equal(x$primary_test$parameter, 2)
+  expect_error(testsurvival(survival::Surv(time, status) ~ group, data = dat[dat$group == "A", ]), "at least two")
 })
 
 test_that("testcox matches coxph()/cox.zph() exactly for a multi-predictor model", {

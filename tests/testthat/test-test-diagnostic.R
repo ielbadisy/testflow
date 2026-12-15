@@ -45,7 +45,7 @@ test_that("testroc matches wilcox.test-derived AUC, Hanley-McNeil CI, and a trap
     marker = c(rnorm(n2, 2, 1), rnorm(n1, 0, 1)),
     disease = c(rep("yes", n2), rep("no", n1))
   )
-  x <- testroc(dat, marker, disease)
+  x <- testroc(dat, marker, disease, method = "hanley")
   expect_s3_class(x, "testflow_roc")
 
   wt <- stats::wilcox.test(dat$marker[dat$disease == "yes"], dat$marker[dat$disease == "no"])
@@ -55,7 +55,7 @@ test_that("testroc matches wilcox.test-derived AUC, Hanley-McNeil CI, and a trap
   q1 <- auc_ref / (2 - auc_ref)
   q2 <- 2 * auc_ref^2 / (1 + auc_ref)
   se_ref <- sqrt((auc_ref * (1 - auc_ref) + (n2 - 1) * (q1 - auc_ref^2) + (n1 - 1) * (q2 - auc_ref^2)) / (n1 * n2))
-  ci_ref <- auc_ref + c(-1, 1) * stats::qnorm(0.975) * se_ref
+  ci_ref <- pmin(auc_ref + c(-1, 1) * stats::qnorm(0.975) * se_ref, 1)
   expect_equal(c(x$primary_test$conf.low, x$primary_test$conf.high), ci_ref)
 
   z_ref <- (auc_ref - 0.5) / se_ref
@@ -86,7 +86,7 @@ test_that("testroc's Youden's-J threshold is the ROC point maximizing sensitivit
   expect_equal(opt$youden_j, max(j))
 })
 
-test_that("testroc method = 'delong' gives the DeLong (1988) SE, default stays Hanley-McNeil", {
+test_that("testroc method = 'delong' gives the DeLong (1988) SE and is the default", {
   set.seed(11)
   pos <- c(round(rnorm(40, 1), 1), 0.5, 0.5)
   neg <- c(round(rnorm(60, 0), 1), 0.5)
@@ -105,9 +105,9 @@ test_that("testroc method = 'delong' gives the DeLong (1988) SE, default stays H
   expect_equal(xd$primary_test$conf.high, auc + z * se_delong, tolerance = 1e-10)
   expect_match(xd$primary_test$method, "DeLong")
 
-  xh <- testroc(dat, marker, disease, plot = FALSE)
-  xh2 <- testroc(dat, marker, disease, plot = FALSE, method = "hanley")
-  expect_equal(xh$primary_test$conf.low, xh2$primary_test$conf.low)
+  xdef <- testroc(dat, marker, disease, plot = FALSE)
+  xh <- testroc(dat, marker, disease, plot = FALSE, method = "hanley")
+  expect_equal(xdef$primary_test$conf.low, xd$primary_test$conf.low)
   expect_false(isTRUE(all.equal(xh$primary_test$conf.low, xd$primary_test$conf.low)))
   expect_error(testroc(dat, marker, disease, plot = FALSE, method = "bogus"))
 })
