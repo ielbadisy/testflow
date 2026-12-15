@@ -206,6 +206,11 @@ testdiagnostic <- function(data, test, reference, alpha = 0.05, plot = TRUE, na.
     call = match.call(),
     subclass = "diagnostic"
   )
+  # One effect size per target row (add_effect_size_result() copies only the first).
+  if (primary == "targets") {
+    out$primary_test$effect_size <- targets$estimate
+    out$primary_test$effect_size_name <- targets$metric
+  }
   tt <- if (!is.null(targets)) paste0(tolower(targets$metric), " ", round(100 * targets$estimate, 1), "% (",
                                       targets$successes, "/", targets$trials, ") vs target ",
                                       round(100 * targets$target, 1), "%, ", vapply(targets$p.value, pstr, ""),

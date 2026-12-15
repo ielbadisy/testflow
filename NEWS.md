@@ -1,3 +1,7 @@
+# testflow 1.4.1
+
+* `testdiagnostic(primary = "targets")`: each row of `$primary_test` now carries its own effect size (sensitivity, specificity); the specificity row showed the sensitivity.
+
 # testflow 1.4.0
 
 ## New functions
