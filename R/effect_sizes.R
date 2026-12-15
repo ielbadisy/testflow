@@ -58,7 +58,25 @@ eta_squared_aov <- function(aov_fit, tab = NULL) {
   .bt(term = rownames(tab)[seq_along(eta)], name = "eta squared", estimate = eta, magnitude = magnitude_eta2(eta))
 }
 
-cramers_v <- function(tab, biascorrect = FALSE) {
+# CI for Cohen's w from the noncentral chi-square: the noncentralities lambda at which the observed chi-square is
+# the 1 - alpha/2 and alpha/2 quantile (0 when unattainable), w = sqrt(lambda / n), capped at the largest
+# possible w (as effectsize::chisq_to_cohens_w(alternative = "two.sided")).
+wci <- function(chi, df, n, alpha = 0.05, wmax = Inf) {
+  f <- function(p) if (stats::pchisq(chi, df) <= p) 0 else
+    stats::uniroot(function(l) stats::pchisq(chi, df, ncp = l) - p, c(0, chi + 50), extendInt = "downX",
+                   tol = 1e-10)$root
+  pmin(sqrt(c(f(1 - alpha / 2), f(alpha / 2)) / n), wmax)
+}
+
+# Cohen's w of a two-way table (uncorrected Pearson chi-square) with its noncentral chi-square CI.
+cohens_w_table <- function(tab, alpha = 0.05) {
+  chi <- unname(suppressWarnings(stats::chisq.test(tab, correct = FALSE))$statistic); n <- sum(tab)
+  w <- sqrt(chi / n); ci <- wci(chi, (nrow(tab) - 1) * (ncol(tab) - 1), n, alpha, sqrt(min(dim(tab)) - 1))
+  .bt(name = "Cohen's w", estimate = w, magnitude = magnitude_w(w), conf.low = ci[1], conf.high = ci[2],
+      conf.level = 1 - alpha)
+}
+
+cramers_v <- function(tab, biascorrect = FALSE, alpha = 0.05) {
   chi <- suppressWarnings(stats::chisq.test(tab, correct = FALSE))
   n <- sum(tab)
   if (isTRUE(biascorrect)) {
@@ -73,7 +91,9 @@ cramers_v <- function(tab, biascorrect = FALSE) {
   }
   k <- min(nrow(tab), ncol(tab))
   v <- sqrt(unname(chi$statistic) / (n * (k - 1)))
-  .bt(name = "Cramer's V", estimate = v, magnitude = magnitude_cramers_v(v))
+  ci <- wci(unname(chi$statistic), (nrow(tab) - 1) * (ncol(tab) - 1), n, alpha, sqrt(k - 1)) / sqrt(k - 1)
+  .bt(name = "Cramer's V", estimate = v, magnitude = magnitude_cramers_v(v), conf.low = ci[1], conf.high = ci[2],
+      conf.level = 1 - alpha)
 }
 
 rank_biserial_two_groups <- function(data, outcome, group, level = 0.95, quantile = stats::qnorm) {

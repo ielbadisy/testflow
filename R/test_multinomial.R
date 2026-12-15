@@ -23,6 +23,14 @@
 #' statistic is unchanged; only the df and the p-value move, and the
 #' assumption checks say so. Same df as `vcd::goodfit()`.
 #'
+#' The effect size is Cohen's \eqn{w = \sqrt{\chi^2 / n}} with a
+#' \eqn{1 - \alpha} confidence interval from the noncentral chi-square on the
+#' test's df: the noncentralities \eqn{\lambda_L, \lambda_U} at which the
+#' observed \eqn{\chi^2} is the \eqn{1 - \alpha/2} and \eqn{\alpha/2}
+#' quantile (0 when not attainable) give \eqn{w = \sqrt{\lambda / n}},
+#' capped at the largest possible \eqn{\sqrt{1/\min(p) - 1}}; as
+#' `effectsize::cohens_w(p = , alternative = "two.sided")`.
+#'
 #' The null probabilities are stated in the null hypothesis (and so in the
 #' report): "equally likely" when `p = NULL`, otherwise the vector `p`.
 #' @param data A data frame.
@@ -74,7 +82,9 @@ testmultinomial <- function(data, outcome, p = NULL, alpha = 0.05, plot = TRUE, 
   pairwise$p.adj <- stats::p.adjust(pairwise$p, method = "BH")
   pairwise$p.adjust.method <- "BH"
   w <- sqrt(unname(chisq$statistic) / sum(counts))
-  effect <- .bt(name = "Cohen's w", estimate = w, magnitude = magnitude_w(w))
+  ci <- wci(unname(chisq$statistic), df_gof, sum(counts), alpha, sqrt(1 / min(p) - 1))
+  effect <- .bt(name = "Cohen's w", estimate = w, magnitude = magnitude_w(w), conf.low = ci[1], conf.high = ci[2],
+                conf.level = 1 - alpha)
   plt <- if (plot) {
     pd <- data.frame(level = factor(levels, levels), O = counts, E = expected, r = (counts - expected) / sqrt(expected))
     ggplot2::ggplot(pd, ggplot2::aes(x = .data$level)) +

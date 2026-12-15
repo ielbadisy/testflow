@@ -28,6 +28,19 @@
 #' RR, OR and NNT stay in `$alternative_tests$effect_measures`, and Cramer's V
 #' (phi) in `$alternative_tests$cramers_v`. For larger tables it is Cramer's V
 #' (bias-corrected with `biascorrect = TRUE`).
+#'
+#' Cohen's w, \eqn{w = \sqrt{\chi^2 / n}} (uncorrected Pearson chi-square),
+#' is in `$alternative_tests$cohens_w` for every table, with a
+#' \eqn{1 - \alpha} confidence interval from the noncentral chi-square
+#' distribution: the noncentralities \eqn{\lambda_L, \lambda_U} at which the
+#' observed \eqn{\chi^2} is the \eqn{1 - \alpha/2} and \eqn{\alpha/2}
+#' quantile of \eqn{\chi^2_{df}(\lambda)} (0 when not attainable) give
+#' \eqn{w = \sqrt{\lambda / n}}, capped at the largest possible
+#' \eqn{\sqrt{\min(r, c) - 1}}. The same interval divided by
+#' \eqn{\sqrt{\min(r, c) - 1}} is the CI of Cramer's V (not for the
+#' bias-corrected V). These are the intervals of
+#' `effectsize::cohens_w()` and `effectsize::cramers_v()` with
+#' `alternative = "two.sided"`.
 #' @return A `testflow` object with class `testflow_categorical`. The object is
 #' a list containing the cleaned data, categorical descriptives, assumption
 #' checks, recommended association test, primary test result with null
@@ -88,7 +101,7 @@ testcategorical <- function(formula, data, y = NULL, alpha = 0.05, fisher_thresh
   rationale <- paste0(recommendation, " chosen: ", if (use_fisher) paste0(ne, " of ", length(chi$expected),
                       " expected counts < ", th) else paste0("all expected counts >= ", th),
                       " (smallest ", format(min(chi$expected), digits = 3), ").")
-  v <- cramers_v(tab, biascorrect = biascorrect)
+  v <- cramers_v(tab, biascorrect = biascorrect, alpha = alpha); w <- cohens_w_table(tab, alpha)
   expected <- check_expected_counts(tab, fisher_threshold)
   em <- if (is22) effect_measures_2x2(tab, event, alpha)
   effect <- if (is22) .bt(name = paste0("Risk difference, ", em$comparison[1], ", event ", em$event[1]),
@@ -98,7 +111,7 @@ testcategorical <- function(formula, data, y = NULL, alpha = 0.05, fisher_thresh
                               if (is22) emstr(em, alpha) else effstr(v), event = em$event[1]) else NULL
   h0 <- h0_no_association(x_nm, y_nm)
   out <- new_testflow("categorical", "two categorical variables", x_nm, y_nm, data = df, descriptives = descriptives_categorical(df, c(x_nm, y_nm)), assumptions = assumption_checks(check_independence_note(), expected), recommended = list(test = recommendation, rationale = rationale), primary_test = add_null_hypothesis(safe_tidy_htest(primary, recommendation), h0), alternative_tests = list(chi_square = add_null_hypothesis(safe_tidy_htest(chi, chi_label), h0), fisher = add_null_hypothesis(safe_tidy_htest(fisher, fisher_label), h0),
-                      effect_measures = em, cramers_v = if (is22) v), posthoc = cell_residuals(chi),
+                      effect_measures = em, cramers_v = if (is22) v, cohens_w = w), posthoc = cell_residuals(chi),
                       effect_size = effect, plot = plt, call = match.call(), subclass = "categorical")
   out$interpretation <- make_report(out, alpha)
   out
