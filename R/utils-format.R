@@ -74,6 +74,29 @@ magnitude_cramers_v <- function(v) {
   ))
 }
 
+#' Classify a correlation magnitude on the Pearson scale (Cohen, 1988: 0.1, 0.3, 0.5)
+#'
+#' Kendall's tau is first mapped to the Pearson scale with r = sin(pi * tau / 2) (Greiner's
+#' relation under bivariate normality); Spearman's rho is used as is.
+#' @noRd
+magnitude_r <- function(r, method = "pearson") {
+  r <- abs(r)
+  if (identical(method, "kendall")) r <- sin(pi * r / 2)
+  as.character(cut(
+    r, breaks = c(-Inf, 0.1, 0.3, 0.5, Inf),
+    labels = c("negligible", "small", "moderate", "large"), right = FALSE
+  ))
+}
+
+#' Classify Kendall's W (Friedman, Cochran Q) or a rank-biserial r on the 0.1, 0.3, 0.5 scale
+#' @noRd
+magnitude_w <- function(w) {
+  as.character(cut(
+    abs(w), breaks = c(-Inf, 0.1, 0.3, 0.5, Inf),
+    labels = c("negligible", "small", "moderate", "large"), right = FALSE
+  ))
+}
+
 #' Classify AUC magnitude (Hosmer, Lemeshow & Sturdivant, 2013, p. 177)
 #' @noRd
 magnitude_auc <- function(auc) {
