@@ -18,12 +18,13 @@
 #'   supplied.
 #' @param overall Logical; include an overall summary column.
 #' @param digits Number of digits for summary statistics.
-#' @param p_digits Number of digits for formatted p-values.
+#' @param p_digits Number of digits for p-values in the printed table. The
+#'   `p.value` column itself is stored unrounded (numeric).
 #' @param alpha Significance level used by automatic test selection.
 #' @param fisher_threshold Expected-count threshold for Fisher's exact test.
 #' @param na.rm Logical; remove missing values before summaries and tests.
-#' @param smd Logical; add an `SMD` column (absolute standardised mean
-#'   difference, 3 decimals, on each variable's first row) when the grouping
+#' @param smd Logical; add a numeric `SMD` column (absolute standardised mean
+#'   difference, unrounded, printed with 3 decimals, on each variable's first row) when the grouping
 #'   variable has exactly two levels. Numeric variables use
 #'   \eqn{|\bar x_2 - \bar x_1| / \sqrt{(s_1^2 + s_2^2)/2}}; categorical
 #'   variables use the multinomial SMD of Yang and Dalton (2012),
@@ -36,7 +37,9 @@
 #'   variable from normality and Levene pre-tests, so the rows of one table can
 #'   mix tests of means and rank tests.
 #' @return A basetable with one row per numeric variable and one row per
-#'   categorical level.
+#'   categorical level. The `p.value` and `SMD` columns are numeric (on each
+#'   variable's first row, `NA` elsewhere); they are formatted only when
+#'   printed (`p_digits` for p, 3 decimals for SMD).
 #' @examples
 #' dat <- makecardiodata(80, seed = 1)
 #' sumtab(~ age + sex | treatment, dat, p_value = TRUE)
@@ -76,19 +79,20 @@ sumtab <- function(
 
     if (!is.null(parsed$group) && isTRUE(p_value)) {
       test <- sumtab_auto_test(data, variable, parsed$group, alpha, fisher_threshold, na.rm, method)
-      rows$p.value <- c(format_p(test$p.value, p_digits), rep(NA_character_, nrow(rows) - 1))
+      rows$p.value <- c(test$p.value, rep(NA_real_, nrow(rows) - 1))
       rows$test <- c(test$method, rep(NA_character_, nrow(rows) - 1))
     }
 
     if (isTRUE(smd)) {
       g <- data[[parsed$group]]
-      rows$SMD <- c(formatC(sumtab_smd(data[[variable]][g == group_levels[1]], data[[variable]][g == group_levels[2]]),
-                            format = "f", digits = 3), rep(NA_character_, nrow(rows) - 1))
+      rows$SMD <- c(sumtab_smd(data[[variable]][g == group_levels[1]], data[[variable]][g == group_levels[2]]),
+                    rep(NA_real_, nrow(rows) - 1))
     }
     rows
   })
 
   class(out) <- c("testflow_sumtab", class(out))
+  attr(out, "p_digits") <- p_digits
   out
 }
 
@@ -104,7 +108,10 @@ sumtab <- function(
 #' @return The input object, invisibly.
 #' @export
 print.testflow_sumtab <- function(x, ...) {
-  tf_table(x)
+  d <- as.data.frame(x)
+  if (is.numeric(d$p.value)) d$p.value <- format_p(d$p.value, attr(x, "p_digits") %||% 3)
+  if (is.numeric(d$SMD)) d$SMD <- ifelse(is.na(d$SMD), NA_character_, formatC(d$SMD, format = "f", digits = 3))
+  tf_table(d)
   invisible(x)
 }
 

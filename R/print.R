@@ -9,6 +9,10 @@
 #' `options(testflow.cli_colors = TRUE)` to force colors in non-interactive
 #' output.
 #'
+#' Each assumption check is printed with its method, statistic and p value.
+#' The `$assumptions` table stores the p value of every check (Shapiro-Wilk,
+#' Levene, variance-ratio F test, Bartlett, ...) in one column, `p_value`.
+#'
 #' @param x A testflow object.
 #' @param ... Unused.
 #' @return The input `testflow` object, invisibly. Called for its side effect of
@@ -81,6 +85,10 @@ print_assumption_line <- function(assumptions) {
   } else {
     assumptions$name <- ifelse(is.na(assumptions$name) | !nzchar(as.character(assumptions$name)), paste0("Assumption ", seq_len(nrow(assumptions))), assumptions$name)
   }
+  # Older objects keep the variance-test p in `p`.
+  if ("p" %in% names(assumptions)) {
+    assumptions$p_value <- if ("p_value" %in% names(assumptions)) ifelse(is.na(assumptions$p_value), assumptions$p, assumptions$p_value) else assumptions$p
+  }
   keep_cols <- intersect(c("name", "status", "message", "method", "statistic", "p_value", "details"), names(assumptions))
   assumptions <- assumptions[, keep_cols, drop = FALSE]
   row_fn <- function(name, status, message, method, statistic, p_value, details) {
@@ -131,6 +139,11 @@ format_primary_result <- function(x) {
 #' Console colors follow the same `testflow.cli_colors` option used by
 #' [print.testflow()].
 #'
+#' The printed interval is labelled with the level stored in the primary test
+#' (`conf.level`, e.g. 90% for an equivalence TOST), "one-sided" when one bound
+#' is infinite (non-inferiority), and is left out when the test gives no
+#' interval. F tests with two degrees of freedom (Welch ANOVA) print both.
+#'
 #' @param object A testflow object.
 #' @param ... Unused.
 #' @return A `summary.testflow` list containing the workflow metadata,
@@ -169,19 +182,19 @@ print.summary.testflow <- function(x, ...) {
     print_summary_field(meta$group_label, x$group)
     print_summary_field("Recommended test", x$recommended$test %||% x$recommended)
 
-    h0 <- x$primary_test$null_hypothesis %||% NA_character_
-    print_summary_field("H0", h0)
+    # The stored null already starts with "H0: ".
+    print_summary_field("H0", sub("^H0:\\s*", "", first_or_na(x$primary_test$null_hypothesis)))
 
     tf_blank()
     tf_section("Result")
     print_summary_field("Statistic", first_or_na(x$primary_test$statistic), formatter = format_stat)
-    print_summary_field("df", first_or_na(x$primary_test$parameter), formatter = format_stat)
+    df <- primary_dfs(x$primary_test)
+    if (!is.na(df[1])) print_summary_field("df", paste(format_stat(df[!is.na(df)]), collapse = ", "))
     print_summary_field("p", first_or_na(x$primary_test$p.value), formatter = format_p)
 
-    if (!is.null(x$primary_test$conf.low) && !is.null(x$primary_test$conf.high)) {
-      ci <- paste0("[", format_stat(x$primary_test$conf.low[[1]]), ", ", format_stat(x$primary_test$conf.high[[1]]), "]")
-      print_summary_field("95% CI", ci)
-    }
+    ci <- c(first_or_na(x$primary_test$conf.low), first_or_na(x$primary_test$conf.high))
+    if (!anyNA(ci)) print_summary_field(paste(primary_ci_level_text(x$primary_test), "CI"),
+                                        paste0("[", format_stat(ci[1]), ", ", format_stat(ci[2]), "]"))
 
     if (!is.null(x$effect_size) && nrow(x$effect_size) > 0) {
       effect <- paste0(

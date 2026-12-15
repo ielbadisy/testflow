@@ -137,7 +137,7 @@ test_that("sumtab SMD matches tableone", {
   d <- transform(mtcars, cyl = factor(cyl), am = factor(am), gear = as.character(gear))
   s <- sumtab(~ mpg + cyl + gear + vs | am, d, smd = TRUE)
   ref <- tableone::ExtractSmd(tableone::CreateTableOne(c("mpg", "cyl", "gear", "vs"), "am", d))
-  expect_equal(as.numeric(s$SMD[!is.na(s$SMD)]), round(unname(ref[, 1]), 3))
+  expect_equal(s$SMD[!is.na(s$SMD)], unname(ref[, 1]), tolerance = 1e-10)
   expect_error(sumtab(~ mpg | cyl, d, smd = TRUE))
 })
 
