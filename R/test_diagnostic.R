@@ -11,6 +11,11 @@
 #' @param ci Interval for sensitivity, specificity, predictive values and
 #'   accuracy: `"exact"` (Clopper-Pearson, default) or `"wilson"` (Wilson
 #'   score interval, narrower and closer to nominal coverage on average).
+#' @param se0,sp0 Optional target sensitivity and specificity (single values
+#'   in (0, 1)). Each gives a one-sided exact binomial test of
+#'   \eqn{H_0: Se \le se_0} (or \eqn{Sp \le sp_0}) against the target being
+#'   exceeded, stored in `$alternative_tests$targets` and added to the report.
+#'   Default `NULL` (no target test).
 #' @return A `testflow` object with class `testflow_diagnostic`. The object
 #' is a list containing the cleaned data, categorical descriptives, the
 #' accuracy-vs-no-information-rate test as the primary result with null
@@ -34,8 +39,19 @@
 #' \deqn{SE[\log LR^+] = \sqrt{\frac1{TP}-\frac1{TP+FN}+\frac1{FP}-\frac1{FP+TN}}}
 #'
 #' The primary test compares overall accuracy to the no-information rate
-#' (the larger of the two reference-class proportions) via an exact binomial
-#' test, following the same convention as `caret::confusionMatrix()`.
+#' (the larger of the two reference-class proportions) via a one-sided exact
+#' binomial test, following the same convention as `caret::confusionMatrix()`:
+#' the statistic is the number of correct classifications (out of
+#' `$primary_test$trials`), the p-value is one-sided (accuracy greater than
+#' the no-information rate) and the interval is the two-sided
+#' \eqn{1-\alpha} interval for accuracy (the same as in the diagnostic table).
+#'
+#' With `se0` and/or `sp0`, the target tests use the cases (for sensitivity)
+#' or the non-cases (for specificity) only:
+#' \eqn{P(X \ge TP \mid X \sim Bin(TP + FN, se_0))} and
+#' \eqn{P(X \ge TN \mid X \sim Bin(TN + FP, sp_0))}. They answer the usual
+#' design question of a diagnostic study, whether the test reaches the
+#' minimum acceptable sensitivity or specificity.
 #' @references
 #' Simel DL, Samsa GP, Matchar DB. Likelihood ratios with confidence:
 #' sample size estimation for diagnostic test studies. *Journal of Clinical
@@ -47,7 +63,8 @@
 #' Altman DG, Bland JM. Diagnostic tests 1: sensitivity and specificity.
 #' *BMJ*. 1994;308(6943):1552.
 #' @export
-testdiagnostic <- function(data, test, reference, alpha = 0.05, plot = TRUE, na.rm = TRUE, ci = c("exact", "wilson")) {
+testdiagnostic <- function(data, test, reference, alpha = 0.05, plot = TRUE, na.rm = TRUE, ci = c("exact", "wilson"),
+                           se0 = NULL, sp0 = NULL) {
   ci <- match.arg(ci)
   test_nm <- rlang::as_name(rlang::ensym(test))
   reference_nm <- rlang::as_name(rlang::ensym(reference))
@@ -96,14 +113,24 @@ testdiagnostic <- function(data, test, reference, alpha = 0.05, plot = TRUE, na.
 
   nir <- max((tp + fn) / n, (fp + tn) / n)
   acc_test <- stats::binom.test(tp + tn, n, p = nir, alternative = "greater")
-  primary <- safe_tidy_htest(acc_test, "Accuracy vs. no-information rate")
-  h0 <- paste0("H0: accuracy equals the no-information rate (", format_stat(nir), ").")
+  # Number correct as the statistic, one-sided p, and the two-sided accuracy interval of the table (as caret).
+  primary <- .bt(method = "Accuracy vs. no-information rate (one-sided exact binomial test, statistic = number correct)",
+                 statistic = tp + tn, trials = n, estimate = accuracy, nir = nir, p.value = acc_test$p.value,
+                 conf.low = acc_ci[1], conf.high = acc_ci[2], alternative = "greater")
+  h0 <- paste0("H0: accuracy does not exceed the no-information rate (", format_stat(nir), ").")
+  tg <- list(Sensitivity = c(se0, tp, tp + fn), Specificity = c(sp0, tn, tn + fp))
+  tg <- tg[lengths(tg) == 3]
+  targets <- if (length(tg)) .map_dfr(names(tg), function(m) {
+    v <- tg[[m]]; b <- stats::binom.test(v[2], v[3], p = v[1], alternative = "greater")
+    .bt(metric = m, estimate = v[2] / v[3], target = v[1], successes = v[2], trials = v[3], p.value = b$p.value,
+        conf.low = exact_ci(v[2], v[3])[1], conf.high = exact_ci(v[2], v[3])[2])
+  })
   effect <- .bt(name = "Accuracy", estimate = accuracy, magnitude = NA_character_)
 
   plt <- if (plot) {
     pd <- diagnostic_table[1:5, ]; pd$metric <- factor(pd$metric, rev(pd$metric))
     pd$key <- pd$metric %in% c("Sensitivity", "Specificity")
-    ggplot2::ggplot(pd, ggplot2::aes(x = .data$estimate, y = .data$metric, colour = .data$key)) +
+    p <- ggplot2::ggplot(pd, ggplot2::aes(x = .data$estimate, y = .data$metric, colour = .data$key)) +
       ggplot2::geom_pointrange(ggplot2::aes(xmin = .data$conf.low, xmax = .data$conf.high)) +
       ggplot2::geom_text(ggplot2::aes(label = paste0(round(100 * .data$estimate), "%")), vjust = -0.9, size = 3,
                          show.legend = FALSE) +
@@ -114,6 +141,14 @@ testdiagnostic <- function(data, test, reference, alpha = 0.05, plot = TRUE, na.
                     caption = paste0(100 * (1 - alpha), "% CIs. TP ", tp, ", FP ", fp, ", FN ", fn, ", TN ", tn, "."),
                     x = NULL, y = NULL) +
       tftheme() + ggplot2::theme(panel.grid.major.y = ggplot2::element_blank())
+    if (is.null(targets)) p else {
+      # Targets as vertical ticks on their rows.
+      td <- as.data.frame(targets); td$metric <- factor(td$metric, levels(pd$metric))
+      p + ggplot2::geom_point(ggplot2::aes(x = .data$target, y = .data$metric), data = td, inherit.aes = FALSE,
+                              shape = 124, size = 6, colour = TFCOL[["a2"]]) +
+        ggplot2::labs(caption = paste0(100 * (1 - alpha), "% CIs; orange ticks: targets. TP ", tp, ", FP ", fp,
+                                       ", FN ", fn, ", TN ", tn, "."))
+    }
   } else NULL
 
   out <- new_testflow(
@@ -124,15 +159,19 @@ testdiagnostic <- function(data, test, reference, alpha = 0.05, plot = TRUE, na.
     data = df,
     descriptives = descriptives_categorical(df, c(test_nm, reference_nm)),
     assumptions = assumption_checks(check_independence_note("Test and reference results are assumed to be measured independently.")),
-    recommended = list(test = "Diagnostic accuracy (2x2 table)", rationale = "Test result evaluated against a binary gold-standard reference."),
+    recommended = list(test = "Diagnostic accuracy (2x2 table): exact binomial test of the number correct vs the no-information rate, one-sided",
+                       rationale = "Test result evaluated against a binary gold-standard reference."),
     primary_test = add_null_hypothesis(primary, h0),
-    alternative_tests = list(diagnostic_table = diagnostic_table, confusion_matrix = tab),
+    alternative_tests = c(list(diagnostic_table = diagnostic_table, confusion_matrix = tab),
+                          if (!is.null(targets)) list(targets = targets)),
     effect_size = effect,
     plot = plt,
     call = match.call(),
     subclass = "diagnostic"
   )
-  out$interpretation <- make_report(out, alpha)
+  out$interpretation <- paste0(make_report(out, alpha), if (!is.null(targets)) paste0(" Target tests (one-sided exact binomial): ",
+    paste0(tolower(targets$metric), " ", round(100 * targets$estimate, 1), "% (", targets$successes, "/", targets$trials,
+           ") vs target ", round(100 * targets$target, 1), "%, ", pstr(targets$p.value), collapse = "; "), "."))
   out
 }
 
@@ -160,9 +199,10 @@ wilson_ci <- function(x, m, alpha = 0.05) {
 #'   `$alternative_tests$optimal_threshold` gains `threshold.conf.low`,
 #'   `threshold.conf.high` and `B`.
 #' @param seed Optional seed for the bootstrap.
-#' @param method Standard-error method for the AUC: `"hanley"` (default,
-#'   Hanley & McNeil 1982 closed form) or `"delong"` (DeLong, DeLong &
-#'   Clarke-Pearson 1988 nonparametric structural-components variance).
+#' @param method Standard-error method for the AUC: `"delong"` (default,
+#'   DeLong, DeLong & Clarke-Pearson 1988 nonparametric structural-components
+#'   variance, as in [testroccompare()]) or `"hanley"` (Hanley & McNeil 1982
+#'   closed form). The default was `"hanley"` up to testflow 1.2.1.
 #' @return A `testflow` object with class `testflow_roc`. The object is a
 #' list containing the cleaned data, descriptive statistics by outcome
 #' class, the test of AUC against 0.5 as the primary result with null
@@ -175,21 +215,25 @@ wilson_ci <- function(x, m, alpha = 0.05) {
 #' Mann-Whitney U statistic:
 #' \deqn{AUC = \frac{U}{n_1 n_0}}
 #'
-#' By default (`method = "hanley"`) the standard error uses the closed-form
+#' With `method = "hanley"` the standard error uses the closed-form
 #' Hanley & McNeil (1982) formula, which assumes exponential-type score
 #' distributions. It is NOT DeLong's method and gives numerically different
-#' (usually similar) intervals:
+#' (usually similar) intervals. At AUC = 0.5 it equals the null variance of
+#' the Wilcoxon statistic, so its z test is calibrated for identical class
+#' distributions rather than for AUC = 0.5 with unequal spreads, where it
+#' rejects too often; this is why DeLong is the default:
 #' \deqn{SE(AUC) = \sqrt{\frac{AUC(1-AUC)+(n_1-1)(Q_1-AUC^2)+(n_0-1)(Q_2-AUC^2)}{n_1 n_0}}}
 #' \deqn{Q_1 = \frac{AUC}{2-AUC}, \qquad Q_2 = \frac{2AUC^2}{1+AUC}}
 #'
-#' With `method = "delong"` the variance is the DeLong et al. (1988)
+#' With `method = "delong"` (default) the variance is the DeLong et al. (1988)
 #' nonparametric estimator \eqn{Var(AUC) = S_{10}/n_1 + S_{01}/n_0}, where
 #' \eqn{S_{10}} and \eqn{S_{01}} are the sample variances of the
 #' structural components \eqn{V_{10}(x_i) = n_0^{-1}\sum_j \psi(x_i, y_j)}
 #' and \eqn{V_{01}(y_j) = n_1^{-1}\sum_i \psi(x_i, y_j)}, with
 #' \eqn{\psi = 1} if \eqn{x > y}, \eqn{1/2} if tied, 0 otherwise. This
 #' matches the SE used by `pROC::ci.auc(method = "delong")`. In both cases
-#' the confidence interval is the Wald interval \eqn{AUC \pm z\,SE}.
+#' the confidence interval is the Wald interval \eqn{AUC \pm z\,SE},
+#' truncated to \eqn{[0, 1]}.
 #'
 #' The Youden's J statistic identifies the threshold maximizing
 #' \eqn{J = Sensitivity + Specificity - 1}.
@@ -208,7 +252,7 @@ wilson_ci <- function(x, m, alpha = 0.05) {
 #' ed.). Wiley; 2013. (AUC magnitude convention, p. 177.)
 #' @export
 testroc <- function(data, predictor, outcome, alpha = 0.05, plot = TRUE, na.rm = TRUE,
-                    method = c("hanley", "delong"), B = 0, seed = NULL) {
+                    method = c("delong", "hanley"), B = 0, seed = NULL) {
   method <- match.arg(method)
   predictor_nm <- rlang::as_name(rlang::ensym(predictor))
   outcome_nm <- rlang::as_name(rlang::ensym(outcome))
@@ -237,7 +281,7 @@ testroc <- function(data, predictor, outcome, alpha = 0.05, plot = TRUE, na.rm =
     se_auc <- sqrt(stats::var(v10) / n_pos + stats::var(v01) / n_neg)
   }
   z <- stats::qnorm(1 - alpha / 2)
-  auc_ci <- auc + c(-1, 1) * z * se_auc
+  auc_ci <- pmin(pmax(auc + c(-1, 1) * z * se_auc, 0), 1)
   z_stat <- (auc - 0.5) / se_auc
   p_value <- 2 * stats::pnorm(-abs(z_stat))
 
@@ -280,7 +324,7 @@ testroc <- function(data, predictor, outcome, alpha = 0.05, plot = TRUE, na.rm =
                                                  round(100 * optimal$specificity), "%")) +
       ggplot2::coord_equal() +
       ggplot2::labs(subtitle = paste0("AUC = ", format_stat(auc), " (", 100 * (1 - alpha), "% CI ", format_stat(auc_ci[1]),
-                                      " to ", format_stat(min(auc_ci[2], 1)), "), ", pstr(p_value)),
+                                      " to ", format_stat(auc_ci[2]), "), ", pstr(p_value)),
                     x = "1 - Specificity", y = "Sensitivity") +
       tftheme()
   } else NULL

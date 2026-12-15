@@ -1,7 +1,7 @@
 #' Kaplan-Meier and log-rank survival workflow
 #'
 #' @param formula A formula such as `Surv(time, status) ~ group`, with a
-#'   two-level grouping factor.
+#'   grouping factor of two or more levels.
 #' @param data A data frame.
 #' @param alpha Significance level.
 #' @param plot Logical; include a ggplot object.
@@ -10,6 +10,15 @@
 #'   group are printed under the curves at the x-axis breaks.
 #' @param times Optional x-axis break times (and risk-table times). Default
 #'   `NULL` uses pretty breaks over the follow-up.
+#' @param rho Fleming-Harrington weight exponent passed to
+#'   [survival::survdiff()]: each event time is weighted by
+#'   \eqn{\hat S(t-)^\rho}. `0` (default) gives the log-rank test, `1` the
+#'   Peto-Peto modification of the Gehan-Wilcoxon test, which gives more
+#'   weight to early differences.
+#' @param alternative `"two.sided"` (default), `"greater"` or `"less"`. A
+#'   one-sided test is available for two groups only: `"greater"` states that
+#'   the second level has the higher hazard (hazard ratio second vs first
+#'   level above 1), `"less"` that it has the lower hazard.
 #' @return A `testflow` object with class `testflow_survival`. The object is
 #' a list containing the cleaned data, per-group descriptive survival
 #' statistics, the log-rank test as the primary result with null hypothesis,
@@ -19,12 +28,22 @@
 #' `$p_value`). The hazard ratio, with its 95% Wald CI (`conf.low`,
 #' `conf.high`), is in `$effect_size`; its name states the comparison, for
 #' example "Hazard ratio (F vs M)", where the second factor level is compared
-#' to the first (reference) level. Relevel the factor to change the reference.
-#' The Cox model table is in `$alternative_tests$cox`.
+#' to the first (reference) level. With more than two groups there is one
+#' row per level against the reference. Relevel the factor to change the
+#' reference. The Cox model table is in `$alternative_tests$cox`.
 #' @details
-#' For groups A and B, the log-rank test compares observed to expected
+#' For \eqn{k} groups, the log-rank test compares observed to expected
 #' events under the null of equal survival distributions:
-#' \deqn{\chi^2 = \sum_{g \in \{A,B\}} \frac{(O_g - E_g)^2}{V_g} \sim \chi^2_1}
+#' \deqn{\chi^2 = (O - E)^\top V^{-} (O - E) \sim \chi^2_{k-1}}
+#' With two groups this is \eqn{\chi^2 = z^2}, with
+#' \eqn{z = (O_2 - E_2)/\sqrt{V_{22}}} for the second level; the signed
+#' \eqn{z} is stored in `$primary_test$z` and gives the one-sided p-value
+#' when `alternative` is `"greater"` (\eqn{P(Z > z)}) or `"less"`
+#' (\eqn{P(Z < z)}). The printed statistic stays \eqn{\chi^2_1 = z^2}.
+#'
+#' With `rho > 0` the observed and expected counts at each event time are
+#' weighted by \eqn{\hat S(t-)^\rho} (Kaplan-Meier of the pooled sample), the
+#' \eqn{G^\rho} family of Harrington & Fleming (1982).
 #'
 #' The companion effect size is the hazard ratio from a univariate Cox model
 #' on the same grouping factor, \eqn{HR = e^{\hat\beta}}, reported with its
@@ -39,8 +58,13 @@
 #' Mantel N. Evaluation of survival data and two new rank order statistics
 #' arising in its consideration. *Cancer Chemotherapy Reports*.
 #' 1966;50(3):163-170.
+#'
+#' Harrington DP, Fleming TR. A class of rank test procedures for censored
+#' survival data. *Biometrika*. 1982;69(3):553-566.
 #' @export
-testsurvival <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE, risktable = TRUE, times = NULL) {
+testsurvival <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE, risktable = TRUE, times = NULL,
+                         rho = 0, alternative = c("two.sided", "greater", "less")) {
+  alternative <- match.arg(alternative)
   formula_obj <- stats::as.formula(paste(deparse(formula), collapse = " "))
   lhs <- formula_obj[[2]]
   time_nm <- deparse(lhs[[2]])
@@ -48,11 +72,13 @@ testsurvival <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE,
   group_nm <- all.vars(formula_obj[[3]])[1]
 
   df <- drop_missing(data, c(time_nm, status_nm, group_nm), na.rm = na.rm)
-  assert_two_groups(df, group_nm)
   df[[group_nm]] <- droplevels(as.factor(df[[group_nm]]))
+  lv <- levels(df[[group_nm]]); k <- length(lv)
+  if (k < 2) stop("`", group_nm, "` needs at least two groups.", call. = FALSE)
+  if (k > 2 && alternative != "two.sided") stop("A one-sided test needs exactly two groups.", call. = FALSE)
 
   fit_km <- survival::survfit(formula_obj, data = df)
-  fit_logrank <- survival::survdiff(formula_obj, data = df)
+  fit_logrank <- survival::survdiff(formula_obj, data = df, rho = rho)
   fit_cox <- survival::coxph(formula_obj, data = df)
 
   km_table <- broom::tidy(fit_km)
@@ -66,34 +92,45 @@ testsurvival <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE,
   )
 
   chisq <- fit_logrank$chisq
-  lr_df <- length(fit_logrank$n) - 1
-  lr_p <- stats::pchisq(chisq, lr_df, lower.tail = FALSE)
+  lr_df <- k - 1
+  # Signed z of the second level (two groups): positive when it has more events than expected.
+  z <- if (k == 2) unname((fit_logrank$obs[2] - fit_logrank$exp[2]) / sqrt(fit_logrank$var[2, 2])) else NA_real_
+  lr_p <- switch(alternative, two.sided = stats::pchisq(chisq, lr_df, lower.tail = FALSE),
+                 greater = stats::pnorm(z, lower.tail = FALSE), less = stats::pnorm(z))
 
-  hr <- unname(exp(stats::coef(fit_cox))[1])
-  hr_ci <- exp(stats::confint(fit_cox))[1, ]
-  lv <- levels(df[[group_nm]])
-  # The Cox HR compares the second level to the first (reference) level;
+  hr_ci <- exp(stats::confint(fit_cox))
+  # The Cox HR compares each later level to the first (reference) level;
   # name both so the direction is explicit when level order changes.
   effect <- .bt(
-    name = paste0("Hazard ratio (", lv[2], " vs ", lv[1], ")"),
-    estimate = hr,
+    name = paste0("Hazard ratio (", lv[-1], " vs ", lv[1], ")"),
+    estimate = unname(exp(stats::coef(fit_cox))),
     magnitude = NA_character_,
-    conf.low = unname(hr_ci[1]),
-    conf.high = unname(hr_ci[2])
+    conf.low = unname(hr_ci[, 1]),
+    conf.high = unname(hr_ci[, 2])
   )
 
+  test_nm <- if (rho == 0) "Log-rank test" else
+    paste0("Weighted log-rank test (Fleming-Harrington rho = ", format(rho), if (rho == 1) ", Peto-Peto", ")")
+  if (alternative != "two.sided") test_nm <- paste0(test_nm, ", one-sided")
   # The log-rank test has no confidence interval; the HR CI lives with the
   # effect size and the Cox table, not on the log-rank row.
   primary <- .bt(
-    method = "Log-rank test",
+    method = test_nm,
     statistic = chisq,
     parameter = lr_df,
-    p.value = lr_p
+    p.value = lr_p,
+    z = z,
+    alternative = alternative
   )
-  h0 <- paste0("H0: the survival distributions are equal across levels of ", group_nm, ".")
+  h0 <- switch(alternative,
+    two.sided = paste0("H0: the survival distributions are equal across levels of ", group_nm, "."),
+    greater = paste0("H0: the hazard in ", group_nm, " = ", lv[2], " is not higher than in ", lv[1],
+                     " (H1: higher hazard in ", lv[2], ")."),
+    less = paste0("H0: the hazard in ", group_nm, " = ", lv[2], " is not lower than in ", lv[1],
+                  " (H1: lower hazard in ", lv[2], ")."))
 
   plt <- if (plot) km_plot(fit_km, lv, group_nm, time_nm, risktable, times,
-                           paste0("Log-rank test, ", pstr(lr_p), "; ", effstr(effect))) else NULL
+                           paste0(test_nm, ", ", pstr(lr_p), if (k == 2) paste0("; ", effstr(effect)))) else NULL
 
   out <- new_testflow(
     "survival",
@@ -103,7 +140,8 @@ testsurvival <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE,
     data = df,
     descriptives = descriptives,
     assumptions = assumption_checks(check_independence_note("Independent censoring is assumed.")),
-    recommended = list(test = "Log-rank test", rationale = "Two-group comparison of survival distributions."),
+    recommended = list(test = test_nm, rationale = if (k == 2) "Two-group comparison of survival distributions." else
+      paste0("Comparison of survival distributions across ", k, " groups.")),
     primary_test = add_null_hypothesis(primary, h0),
     alternative_tests = list(kaplan_meier = km_table, cox = broom::tidy(fit_cox, conf.int = TRUE, exponentiate = TRUE)),
     effect_size = effect,
@@ -134,6 +172,14 @@ testsurvival <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE,
 #'   `conf.low`, `conf.high`). Default `FALSE`.
 #' @param labels,unitlabels Optional plot labels, see
 #'   [testlogisticregression()].
+#' @param term Optional character vector naming the model term(s) of the
+#'   question, as in the formula (for example `"fin"`). The joint Wald test
+#'   of their coefficients then becomes the primary result, with the
+#'   likelihood-ratio test of dropping them in `$alternative_tests$term_lr`
+#'   and the omnibus likelihood-ratio test of all predictors in
+#'   `$alternative_tests$omnibus`. For a term with a single coefficient the
+#'   effect size is its hazard ratio with Wald CI. Default `NULL` keeps the
+#'   omnibus test as the primary result.
 #' @return A `testflow` object with class `testflow_cox`. The object is a
 #' list containing the cleaned data, descriptive statistics, proportional-
 #' hazards assumption checks (the global `cox.zph()` test, then one row per
@@ -151,6 +197,13 @@ testsurvival <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE,
 #' predictors, on \eqn{p} degrees of freedom (or more, for multi-level
 #' factor terms).
 #'
+#' With `term`, the primary result is the Wald test of the \eqn{q}
+#' coefficients \eqn{\hat\beta_T} of the named term(s),
+#' \eqn{W = \hat\beta_T^\top \hat V_T^{-1} \hat\beta_T \sim \chi^2_q},
+#' the usual test when a trial or study asks about one exposure adjusted for
+#' the others. The likelihood-ratio test compares the model with the model
+#' refitted without the term(s), on the same rows.
+#'
 #' The proportional-hazards assumption is checked via the correlation
 #' between scaled Schoenfeld residuals and time (Grambsch & Therneau, 1994);
 #' a significant test suggests a predictor's effect on the hazard changes
@@ -163,7 +216,7 @@ testsurvival <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE,
 #' based on weighted residuals. *Biometrika*. 1994;81(3):515-526.
 #' @export
 testcox <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE, units = NULL, crude = FALSE,
-                    labels = NULL, unitlabels = NULL) {
+                    labels = NULL, unitlabels = NULL, term = NULL) {
   formula_obj <- stats::as.formula(paste(deparse(formula), collapse = " "))
   lhs <- formula_obj[[2]]
   time_nm <- deparse(lhs[[2]])
@@ -198,19 +251,45 @@ testcox <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE, unit
     details = paste0("df = ", zt[tm, "df"])))
 
   effect <- .bt(name = "Concordance index", estimate = unname(g$concordance), magnitude = NA_character_)
-  primary <- .bt(
+  omnibus <- .bt(
     method = "Cox proportional hazards regression (likelihood-ratio test)",
     statistic = unname(logtest["test"]),
     parameter = unname(logtest["df"]),
     p.value = unname(logtest["pvalue"])
   )
   h0 <- paste0("H0: none of ", paste(predictor_nms, collapse = ", "), " are associated with the hazard (all log hazard ratios equal 0).")
+  primary <- omnibus; term_lr <- NULL; caption <- paste0("Likelihood-ratio test, ", pstr(unname(logtest["pvalue"])))
+  if (!is.null(term)) {
+    tl <- attr(stats::terms(fit), "term.labels")
+    bad <- setdiff(term, tl)
+    if (length(bad)) stop("`term` not in the model: ", paste(bad, collapse = ", "), ". Terms: ", paste(tl, collapse = ", "), ".", call. = FALSE)
+    j <- unlist(fit$assign[term], use.names = FALSE); b <- stats::coef(fit)[j]
+    w <- drop(crossprod(b, solve(stats::vcov(fit)[j, j, drop = FALSE], b)))
+    rest <- setdiff(tl, term)
+    fit0 <- survival::coxph(stats::reformulate(if (length(rest)) rest else "1", formula_obj[[2]]), data = df)
+    lr <- 2 * (fit$loglik[2] - utils::tail(fit0$loglik, 1))
+    tn <- paste(term, collapse = ", ")
+    primary <- .bt(method = paste0("Cox proportional hazards regression (Wald test of ", tn, ")"),
+                   statistic = w, parameter = length(j), p.value = stats::pchisq(w, length(j), lower.tail = FALSE))
+    term_lr <- .bt(method = paste0("Likelihood-ratio test of ", tn), statistic = lr, parameter = length(j),
+                   p.value = stats::pchisq(lr, length(j), lower.tail = FALSE))
+    others <- setdiff(predictor_nms, all.vars(stats::reformulate(term)))
+    h0 <- paste0("H0: ", tn, " ", if (length(term) > 1) "are" else "is", " not associated with the hazard",
+                 if (length(j) > 1) paste0(" (all ", if (length(term) > 1) "their" else "its", " log hazard ratios equal 0)") else " (hazard ratio = 1)",
+                 if (length(others)) paste0(", adjusted for ", paste(others, collapse = ", ")), ".")
+    if (length(j) == 1) {
+      ci <- exp(b + c(-1, 1) * stats::qnorm(1 - alpha / 2) * sqrt(stats::vcov(fit)[j, j]))
+      effect <- .bt(name = paste0("Hazard ratio (", names(b), ")"), estimate = unname(exp(b)), magnitude = NA_character_,
+                    conf.low = ci[1], conf.high = ci[2])
+    }
+    caption <- paste0("Wald test of ", tn, ", ", pstr(primary$p.value))
+  }
 
   cr <- if (crude) .map_dfr(attr(stats::terms(fit), "term.labels"), function(tm) broom::tidy(survival::coxph(
     stats::reformulate(tm, formula_obj[[2]]), data = df), conf.int = TRUE))
   # The test sits in the caption, so a plot without title has nothing in the title slot.
   plt <- if (plot) ratio_plot(coefs_log, "Hazard ratio, 95% CI (log scale)", predictor_nms, units, crude = cr,
-                              caption = paste0("Likelihood-ratio test, ", pstr(unname(logtest["pvalue"]))),
+                              caption = caption,
                               labels = labels, unitlabels = unitlabels) else NULL
   coefs_hr <- perunit(coefs_hr, units, "hazard_ratio")
   if (crude) { for (v in c("estimate", "conf.low", "conf.high")) cr[[v]] <- exp(cr[[v]]); cr <- perunit(cr, units, "estimate") }
@@ -225,7 +304,9 @@ testcox <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE, unit
     assumptions = assumption_checks(check_independence_note("Independent censoring is assumed."), ph_check, ph_terms),
     recommended = list(test = "Cox proportional hazards regression", rationale = "Time-to-event outcome modeled as a function of the predictors."),
     primary_test = add_null_hypothesis(primary, h0),
-    alternative_tests = c(list(coefficients = coefs_log, hazard_ratios = coefs_hr), if (crude) list(crude = cr)),
+    alternative_tests = c(list(coefficients = coefs_log, hazard_ratios = coefs_hr), if (crude) list(crude = cr),
+                          if (!is.null(term)) list(term_lr = term_lr, omnibus = add_null_hypothesis(omnibus, paste0(
+                            "H0: none of ", paste(predictor_nms, collapse = ", "), " are associated with the hazard.")))),
     effect_size = effect,
     plot = plt,
     call = match.call(),

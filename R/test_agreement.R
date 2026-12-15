@@ -10,8 +10,10 @@
 #' @param weights `"unweighted"` (default) gives Cohen's kappa. `"linear"`
 #'   or `"quadratic"` give Cohen's (1968) weighted kappa for ordered
 #'   categories, with agreement weights \eqn{w_{ij} = 1 - |i-j|/(k-1)} or
-#'   \eqn{1 - (i-j)^2/(k-1)^2}. Category order follows the factor levels
-#'   (or numeric order), so code ordinal ratings as ordered factors.
+#'   \eqn{1 - (i-j)^2/(k-1)^2}. Category order (for the weights, the
+#'   agreement table and the plot, weighted or not) follows the factor
+#'   levels, else numeric order for numeric codes, else alphabetical order,
+#'   so code ordinal ratings as ordered factors.
 #' @return A `testflow` object with class `testflow_agreement`. The object
 #' is a list containing the cleaned data, categorical descriptives, the test
 #' of kappa against 0 as the primary result with null hypothesis, the
@@ -72,16 +74,14 @@ testagreement <- function(data, rater1, rater2, alpha = 0.05, plot = TRUE, na.rm
   rater2_nm <- rlang::as_name(rlang::ensym(rater2))
   df <- drop_missing(data, c(rater1_nm, rater2_nm), na.rm = na.rm)
 
+  # Category order for the table, the plot and the weights: factor levels, else numeric order for numeric
+  # codes, else alphabetical.
   category_levels <- sort(unique(c(as.character(df[[rater1_nm]]), as.character(df[[rater2_nm]]))))
-  if (weights != "unweighted") {
-    # Weighted kappa needs the category order: factor levels, else numeric
-    # order for numeric codes, else alphabetical.
-    lv <- unique(c(levels(df[[rater1_nm]]), levels(df[[rater2_nm]])))
-    if (length(lv)) {
-      category_levels <- c(intersect(lv, category_levels), setdiff(category_levels, lv))
-    } else if (is.numeric(df[[rater1_nm]]) && is.numeric(df[[rater2_nm]])) {
-      category_levels <- as.character(sort(unique(c(df[[rater1_nm]], df[[rater2_nm]]))))
-    }
+  lv <- unique(c(levels(df[[rater1_nm]]), levels(df[[rater2_nm]])))
+  if (length(lv)) {
+    category_levels <- c(intersect(lv, category_levels), setdiff(category_levels, lv))
+  } else if (is.numeric(df[[rater1_nm]]) && is.numeric(df[[rater2_nm]])) {
+    category_levels <- as.character(sort(unique(c(df[[rater1_nm]], df[[rater2_nm]]))))
   }
   df[[rater1_nm]] <- factor(df[[rater1_nm]], levels = category_levels)
   df[[rater2_nm]] <- factor(df[[rater2_nm]], levels = category_levels)
@@ -204,7 +204,8 @@ agreement_weights <- function(k, type) {
 #' list containing the cleaned long-format data, descriptive statistics, the
 #' F-test for ICC(2,1) as the primary result with null hypothesis, a table
 #' of the one-way (ICC1), two-way random/absolute-agreement (ICC2), and
-#' two-way fixed/consistency (ICC3) estimates with confidence intervals,
+#' two-way fixed/consistency (ICC3) estimates with confidence intervals, in
+#' their single-measure (ICC(.,1)) and average-measure (ICC(.,k)) forms,
 #' ICC(2,1) as the effect size, optional `ggplot`, original call, and report
 #' text.
 #' @details
@@ -216,6 +217,14 @@ agreement_weights <- function(k, type) {
 #' \quad\text{(two-way random, absolute agreement)}}
 #' \deqn{ICC(3,1) = \frac{BMS-EMS}{BMS+(k-1)EMS}
 #' \quad\text{(two-way fixed, consistency)}}
+#'
+#' The average-measure forms give the reliability of the mean of the
+#' \eqn{k} ratings, the Spearman-Brown step-up of the single-measure value,
+#' \eqn{ICC(.,k) = k\,ICC(.,1)/(1 + (k-1)ICC(.,1))}, for example
+#' \eqn{ICC(1,k) = (BMS-WMS)/BMS} and \eqn{ICC(3,k) = (BMS-EMS)/BMS}. Use
+#' them when the score in practice is the average over the \eqn{k} raters;
+#' their intervals are the step-up of the single-measure bounds, as in
+#' `psych::ICC()`, and their F tests are those of the single-measure forms.
 #'
 #' ICC(2,1) (absolute agreement, allowing raters to differ systematically)
 #' is reported as the primary/effect-size estimate, following the
@@ -291,13 +300,18 @@ testicc <- function(data, measures, alpha = 0.05, plot = TRUE, na.rm = TRUE) {
     (n * (fu2 * bms2 - ems)) / (k * jms + (k * n - k - n) * ems + n * fu2 * bms2)
   )
 
+  # Average-measure forms (mean of the k ratings): Spearman-Brown of the single-measure value and of its
+  # interval bounds, as psych::ICC(); the F tests are the same.
+  sb <- function(r) k * r / (1 + (k - 1) * r)
   icc_table <- .bt(
-    method = c("ICC(1,1) one-way random", "ICC(2,1) two-way random, absolute agreement", "ICC(3,1) two-way fixed, consistency"),
-    estimate = c(icc1, icc2, icc3),
-    conf.low = c(icc1_ci[1], icc2_ci[1], icc3_ci[1]),
-    conf.high = c(icc1_ci[2], icc2_ci[2], icc3_ci[2]),
-    statistic = c(f1, f2, f3),
-    p.value = c(icc1_p, icc2_p, icc3_p)
+    method = c("ICC(1,1) one-way random", "ICC(2,1) two-way random, absolute agreement", "ICC(3,1) two-way fixed, consistency",
+               "ICC(1,k) one-way random, average of k", "ICC(2,k) two-way random, absolute agreement, average of k",
+               "ICC(3,k) two-way fixed, consistency, average of k"),
+    estimate = c(icc1, icc2, icc3, sb(c(icc1, icc2, icc3))),
+    conf.low = c(icc1_ci[1], icc2_ci[1], icc3_ci[1], sb(c(icc1_ci[1], icc2_ci[1], icc3_ci[1]))),
+    conf.high = c(icc1_ci[2], icc2_ci[2], icc3_ci[2], sb(c(icc1_ci[2], icc2_ci[2], icc3_ci[2]))),
+    statistic = rep(c(f1, f2, f3), 2),
+    p.value = rep(c(icc1_p, icc2_p, icc3_p), 2)
   )
 
   effect <- .bt(name = "ICC(2,1)", estimate = icc2, magnitude = magnitude_icc(icc2))
@@ -305,8 +319,9 @@ testicc <- function(data, measures, alpha = 0.05, plot = TRUE, na.rm = TRUE) {
   h0 <- "H0: ICC(2,1) = 0 (no reliability beyond chance)."
 
   plt <- if (plot) {
-    lb <- c("ICC(1,1)\none-way random", "ICC(2,1)\nabsolute agreement", "ICC(3,1)\nconsistency")
-    pd <- transform(icc_table, lab = factor(lb, rev(lb)), key = c(FALSE, TRUE, FALSE))
+    lb <- c("ICC(1,1)\none-way random", "ICC(2,1)\nabsolute agreement", "ICC(3,1)\nconsistency",
+            "ICC(1,k)\none-way, average", "ICC(2,k)\nagreement, average", "ICC(3,k)\nconsistency, average")
+    pd <- transform(icc_table, lab = factor(lb, rev(lb)), key = seq_along(lb) == 2)
     ggplot2::ggplot(pd, ggplot2::aes(x = .data$estimate, y = .data$lab, colour = .data$key)) +
       ggplot2::geom_vline(xintercept = 0, colour = "grey60") +
       ggplot2::geom_pointrange(ggplot2::aes(xmin = .data$conf.low, xmax = .data$conf.high)) +
