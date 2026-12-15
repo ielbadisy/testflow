@@ -1,3 +1,9 @@
+# testflow 1.2.1
+
+* Removed the 34 underscore names deprecated in 1.1.1 (`test_two_groups()`, `sample_size()`, `report_test()`, ...).
+  Use the glued lowercase names (`testtwogroups()`, `samplesize()`, `reporttest()`, ...); the table under 1.1.1
+  lists every pair.
+
 # testflow 1.2.0
 
 * **Changed defaults:** the test is now fixed unless `method = "auto"` is requested. The question decides the test, and the assumption checks describe the data. This completes the change made to `testtwogroups()` in 1.1.15. Results can differ from earlier versions when `method` was not given. Use `method = "auto"` to get the previous behaviour.
