@@ -45,7 +45,9 @@ is given; with neither, the size is the number of events.}
 
 \item{power}{Target power.}
 
-\item{allocation}{Allocation ratio \code{n_B / n_A}.}
+\item{allocation}{Allocation ratio \code{n_B / n_A} (default 1, equal arms);
+\code{2} puts two subjects in arm B for each in arm A. Used by every
+objective and both events formulas.}
 
 \item{dropout}{Expected dropout proportion.}
 
@@ -73,25 +75,32 @@ With \eqn{z_{1-\beta}} and \eqn{z_{1-\alpha/2}} (or \eqn{z_{1-\alpha}} for
 one-sided designs) standard normal quantiles and \eqn{HR} the planned
 hazard ratio:
 
+With allocation ratio \eqn{r = n_B/n_A} (\code{allocation}):
+
 Superiority, Schoenfeld (\code{method = "schoenfeld"}):
-\deqn{D_{total} = \frac{4(z_{1-\alpha/2}+z_{1-\beta})^2}{[\log(HR)]^2}}
+\deqn{D_{total} = \frac{(1+r)^2(z_{1-\alpha/2}+z_{1-\beta})^2}{r[\log(HR)]^2}}
 
 Superiority, Freedman (\code{method = "freedman"}):
-\deqn{D_{total} = \frac{(HR+1)^2(z_{1-\alpha/2}+z_{1-\beta})^2}{(HR-1)^2}}
+\deqn{D_{total} = \frac{(1+r\,HR)^2(z_{1-\alpha/2}+z_{1-\beta})^2}{r(HR-1)^2}}
 
 Non-inferiority, with \eqn{d_{NI} = \log(HR_M) - \log(HR)}:
-\deqn{D_{total} \approx \frac{4(z_{1-\alpha}+z_{1-\beta})^2}{d_{NI}^2}}
+\deqn{D_{total} \approx \frac{(1+r)^2(z_{1-\alpha}+z_{1-\beta})^2}{r\,d_{NI}^2}}
 
 Equivalence, with log-hazard-ratio bounds \eqn{\theta_L, \theta_U} and
 \eqn{d_{EQ} = \min(\theta-\theta_L,\ \theta_U-\theta)}:
-\deqn{D_{total} \approx \frac{4(z_{1-\alpha}+z_{1-\beta})^2}{d_{EQ}^2}}
+\deqn{D_{total} \approx \frac{(1+r)^2(z_{1-\alpha}+z_{1-\beta})^2}{r\,d_{EQ}^2}}
+
+With \eqn{r = 1}, \eqn{(1+r)^2/r = 4}. The Schoenfeld events equal
+\code{gsDesign::nEvents(ratio = r)} and the Freedman sizes
+\code{powerSurvEpi::ssizeCT.default(k = r)}.
 
 Required total events \eqn{D_{total}} are converted to a total sample size
-using the planned survival probabilities \eqn{S_A(t), S_B(t)} under equal
-allocation:
-\deqn{N_{total} = \frac{2D_{total}}{(1-S_A(t))+(1-S_B(t))}}
-After dropout inflation each arm gets \eqn{\lceil N_{total}/2 \rceil}, so
-\code{n_per_group} has two equal arms and \code{n_total} is their (even) sum.
+using the planned survival probabilities \eqn{S_A(t), S_B(t)}:
+\deqn{N_{total} = \frac{(1+r)D_{total}}{(1-S_A(t))+r(1-S_B(t))}}
+Under equal allocation each arm gets \eqn{\lceil N_{total}/2 \rceil} after
+dropout inflation, so \code{n_per_group} has two equal arms and \code{n_total} is
+their (even) sum; otherwise arm A gets \eqn{\lceil N_{total}/(1+r) \rceil}
+and arm B \eqn{\lceil r N_{total}/(1+r) \rceil}, each inflated for dropout.
 
 Without \code{survival_a} only the events can be computed: \code{n_total},
 \code{n_per_group} and \code{n} are \code{NA}, \code{required_events} holds the events and a
