@@ -13,7 +13,9 @@ testsurvival(
   risktable = TRUE,
   times = NULL,
   rho = 0,
-  alternative = c("two.sided", "greater", "less")
+  alternative = c("two.sided", "greater", "less"),
+  timepoint = NULL,
+  method = c("linear", "cloglog")
 )
 }
 \arguments{
@@ -44,6 +46,19 @@ weight to early differences.}
 one-sided test is available for two groups only: \code{"greater"} states that
 the second level has the higher hazard (hazard ratio second vs first
 level above 1), \code{"less"} that it has the lower hazard.}
+
+\item{timepoint}{Optional single time \eqn{t} (two groups only). When
+given, the primary result is the test of equal Kaplan-Meier survival at
+\eqn{t}, \eqn{H_0: S_1(t) = S_2(t)}, instead of the log-rank test (kept
+in \verb{$alternative_tests$logrank}), and the effect size is the survival
+difference \eqn{S_2(t) - S_1(t)} (second level minus first) with its
+Wald CI. Two-sided only. Default \code{NULL}.}
+
+\item{method}{Scale of the fixed-time test: \code{"linear"} (default) compares
+the survival probabilities, \code{"cloglog"} their complementary log-log
+transforms \eqn{\log(-\log S(t))}, which behaves better when
+\eqn{S(t)} is near 0 or 1 or the groups are small. Used only with
+\code{timepoint}.}
 }
 \value{
 A \code{testflow} object with class \code{testflow_survival}. The object is
@@ -58,6 +73,12 @@ example "Hazard ratio (F vs M)", where the second factor level is compared
 to the first (reference) level. With more than two groups there is one
 row per level against the reference. Relevel the factor to change the
 reference. The Cox model table is in \verb{$alternative_tests$cox}.
+
+With \code{timepoint}, \verb{$primary_test} holds the fixed-time z test
+(\code{statistic} = z), \verb{$effect_size} the survival difference, and
+\verb{$alternative_tests} adds \code{survival_at} (each group's \eqn{S(t)} with
+Greenwood SE and CI), \code{logrank} and \code{hazard_ratio}. The plot marks
+\eqn{t} with a vertical dashed line.
 }
 \description{
 Kaplan-Meier and log-rank survival workflow
@@ -82,6 +103,20 @@ on the same grouping factor, \eqn{HR = e^{\hat\beta}}, reported with its
 Wald confidence interval; the hazard ratio is not itself part of the
 log-rank test and can disagree with it under strongly non-proportional
 hazards.
+
+Fixed time point (Klein, Logan, Harhoff & Andersen 2007). With
+Kaplan-Meier estimates \eqn{\hat S_g(t)} and Greenwood variances
+\eqn{\hat V_g = \hat S_g(t)^2 \sum_{t_i \le t} d_i / \{n_i(n_i - d_i)\}},
+the linear test is
+\deqn{z = \frac{\hat S_2(t) - \hat S_1(t)}{\sqrt{\hat V_1 + \hat V_2}}}
+and the complementary log-log test uses
+\eqn{g = \log(-\log \hat S(t))}, \eqn{\mathrm{Var}(g) = \hat V / \{\hat S(t) \log \hat S(t)\}^2}:
+\deqn{z = \frac{g_2 - g_1}{\sqrt{\mathrm{Var}(g_1) + \mathrm{Var}(g_2)}}}
+with a two-sided p-value \eqn{2\{1 - \Phi(|z|)\}}. The difference
+\eqn{\hat S_2(t) - \hat S_1(t)} is reported with the Wald interval
+\eqn{\pm z_{1-\alpha/2}\sqrt{\hat V_1 + \hat V_2}} for both methods. The
+test does not assume proportional hazards and answers a question about one
+time point, which must be chosen before seeing the data.
 }
 \references{
 Kaplan EL, Meier P. Nonparametric estimation from incomplete
@@ -94,4 +129,7 @@ arising in its consideration. \emph{Cancer Chemotherapy Reports}.
 
 Harrington DP, Fleming TR. A class of rank test procedures for censored
 survival data. \emph{Biometrika}. 1982;69(3):553-566.
+
+Klein JP, Logan B, Harhoff M, Andersen PK. Analyzing survival curves at
+a fixed point in time. \emph{Statistics in Medicine}. 2007;26(24):4505-4519.
 }

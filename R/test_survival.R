@@ -19,6 +19,17 @@
 #'   one-sided test is available for two groups only: `"greater"` states that
 #'   the second level has the higher hazard (hazard ratio second vs first
 #'   level above 1), `"less"` that it has the lower hazard.
+#' @param timepoint Optional single time \eqn{t} (two groups only). When
+#'   given, the primary result is the test of equal Kaplan-Meier survival at
+#'   \eqn{t}, \eqn{H_0: S_1(t) = S_2(t)}, instead of the log-rank test (kept
+#'   in `$alternative_tests$logrank`), and the effect size is the survival
+#'   difference \eqn{S_2(t) - S_1(t)} (second level minus first) with its
+#'   Wald CI. Two-sided only. Default `NULL`.
+#' @param method Scale of the fixed-time test: `"linear"` (default) compares
+#'   the survival probabilities, `"cloglog"` their complementary log-log
+#'   transforms \eqn{\log(-\log S(t))}, which behaves better when
+#'   \eqn{S(t)} is near 0 or 1 or the groups are small. Used only with
+#'   `timepoint`.
 #' @return A `testflow` object with class `testflow_survival`. The object is
 #' a list containing the cleaned data, per-group descriptive survival
 #' statistics, the log-rank test as the primary result with null hypothesis,
@@ -31,6 +42,12 @@
 #' to the first (reference) level. With more than two groups there is one
 #' row per level against the reference. Relevel the factor to change the
 #' reference. The Cox model table is in `$alternative_tests$cox`.
+#'
+#' With `timepoint`, `$primary_test` holds the fixed-time z test
+#' (`statistic` = z), `$effect_size` the survival difference, and
+#' `$alternative_tests` adds `survival_at` (each group's \eqn{S(t)} with
+#' Greenwood SE and CI), `logrank` and `hazard_ratio`. The plot marks
+#' \eqn{t} with a vertical dashed line.
 #' @details
 #' For \eqn{k} groups, the log-rank test compares observed to expected
 #' events under the null of equal survival distributions:
@@ -51,6 +68,20 @@
 #' Wald confidence interval; the hazard ratio is not itself part of the
 #' log-rank test and can disagree with it under strongly non-proportional
 #' hazards.
+#'
+#' Fixed time point (Klein, Logan, Harhoff & Andersen 2007). With
+#' Kaplan-Meier estimates \eqn{\hat S_g(t)} and Greenwood variances
+#' \eqn{\hat V_g = \hat S_g(t)^2 \sum_{t_i \le t} d_i / \{n_i(n_i - d_i)\}},
+#' the linear test is
+#' \deqn{z = \frac{\hat S_2(t) - \hat S_1(t)}{\sqrt{\hat V_1 + \hat V_2}}}
+#' and the complementary log-log test uses
+#' \eqn{g = \log(-\log \hat S(t))}, \eqn{\mathrm{Var}(g) = \hat V / \{\hat S(t) \log \hat S(t)\}^2}:
+#' \deqn{z = \frac{g_2 - g_1}{\sqrt{\mathrm{Var}(g_1) + \mathrm{Var}(g_2)}}}
+#' with a two-sided p-value \eqn{2\{1 - \Phi(|z|)\}}. The difference
+#' \eqn{\hat S_2(t) - \hat S_1(t)} is reported with the Wald interval
+#' \eqn{\pm z_{1-\alpha/2}\sqrt{\hat V_1 + \hat V_2}} for both methods. The
+#' test does not assume proportional hazards and answers a question about one
+#' time point, which must be chosen before seeing the data.
 #' @references
 #' Kaplan EL, Meier P. Nonparametric estimation from incomplete
 #' observations. *Journal of the American Statistical Association*.
@@ -62,10 +93,14 @@
 #'
 #' Harrington DP, Fleming TR. A class of rank test procedures for censored
 #' survival data. *Biometrika*. 1982;69(3):553-566.
+#'
+#' Klein JP, Logan B, Harhoff M, Andersen PK. Analyzing survival curves at
+#' a fixed point in time. *Statistics in Medicine*. 2007;26(24):4505-4519.
 #' @export
 testsurvival <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE, risktable = TRUE, times = NULL,
-                         rho = 0, alternative = c("two.sided", "greater", "less")) {
-  alternative <- match.arg(alternative)
+                         rho = 0, alternative = c("two.sided", "greater", "less"), timepoint = NULL,
+                         method = c("linear", "cloglog")) {
+  alternative <- match.arg(alternative); method <- match.arg(method)
   formula_obj <- stats::as.formula(paste(deparse(formula), collapse = " "))
   lhs <- formula_obj[[2]]
   time_nm <- deparse(lhs[[2]])
@@ -77,6 +112,8 @@ testsurvival <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE,
   lv <- levels(df[[group_nm]]); k <- length(lv)
   if (k < 2) stop("`", group_nm, "` needs at least two groups.", call. = FALSE)
   if (k > 2 && alternative != "two.sided") stop("A one-sided test needs exactly two groups.", call. = FALSE)
+  if (!is.null(timepoint) && (k != 2 || alternative != "two.sided" || length(timepoint) != 1 || timepoint <= 0))
+    stop("`timepoint` needs one positive time, two groups and a two-sided test.", call. = FALSE)
 
   fit_km <- survival::survfit(formula_obj, data = df)
   fit_logrank <- survival::survdiff(formula_obj, data = df, rho = rho)
@@ -130,8 +167,20 @@ testsurvival <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE,
     less = paste0("H0: the hazard in ", group_nm, " = ", lv[2], " is not lower than in ", lv[1],
                   " (H1: lower hazard in ", lv[2], ")."))
 
+  alt <- list(kaplan_meier = km_table, cox = broom::tidy(fit_cox, conf.int = TRUE, exponentiate = TRUE))
+  if (!is.null(timepoint)) {
+    tp <- kmtimetest(fit_km, timepoint, method, alpha, lv)
+    alt <- c(alt, list(survival_at = tp$at, logrank = add_null_hypothesis(primary, h0), hazard_ratio = effect))
+    test_nm <- tp$test$method; primary <- tp$test; effect <- tp$effect
+    h0 <- paste0("H0: S1(t) = S2(t) at t = ", format(timepoint), " (", group_nm, " = ", lv[1], " vs ", lv[2], ").")
+  }
   plt <- if (plot) km_plot(fit_km, lv, group_nm, time_nm, risktable, times,
-                           paste0(test_nm, ", ", pstr(lr_p), if (k == 2) paste0("; ", effstr(effect)))) else NULL
+                           if (is.null(timepoint)) paste0(test_nm, ", ", pstr(primary$p.value), if (k == 2)
+                             paste0("; ", effstr(effect))) else paste0("Survival at t = ", format(timepoint), " (",
+                             method, "), ", pstr(primary$p.value), "; difference ", lv[2], " - ", lv[1], " = ",
+                             format_stat(effect$estimate), " (", 100 * (1 - alpha), "% CI ", format_stat(effect$conf.low), " to ",
+                             format_stat(effect$conf.high), ")"),
+                           timepoint) else NULL
 
   out <- new_testflow(
     "survival",
@@ -141,10 +190,12 @@ testsurvival <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE,
     data = df,
     descriptives = descriptives,
     assumptions = assumption_checks(check_independence_note("Independent censoring is assumed.")),
-    recommended = list(test = test_nm, rationale = if (k == 2) "Two-group comparison of survival distributions." else
+    recommended = list(test = test_nm, rationale = if (!is.null(timepoint))
+      paste0("Two-group comparison of survival at the prespecified time t = ", format(timepoint), ".") else if (k == 2)
+      "Two-group comparison of survival distributions." else
       paste0("Comparison of survival distributions across ", k, " groups.")),
     primary_test = add_null_hypothesis(primary, h0),
-    alternative_tests = list(kaplan_meier = km_table, cox = broom::tidy(fit_cox, conf.int = TRUE, exponentiate = TRUE)),
+    alternative_tests = alt,
     effect_size = effect,
     plot = plt,
     call = match.call(),
@@ -325,8 +376,29 @@ perunit <- function(tab, units, est) {
   tab$std.error <- u * tab$std.error; tab$per <- u; tab
 }
 
+# Two-group test of Kaplan-Meier survival at time t (Greenwood variance; linear or cloglog scale), with the
+# survival difference (second minus first level) and its Wald CI.
+kmtimetest <- function(fit, t, method, alpha, lv) {
+  s <- summary(fit, times = t, extend = TRUE)
+  if (length(s$surv) != 2 || any(s$n.risk == 0))
+    stop("`timepoint` lies beyond the follow-up of a group: no one is at risk at t = ", format(t), ".", call. = FALSE)
+  S <- s$surv; v <- s$std.err^2; d <- S[2] - S[1]; se <- sqrt(sum(v)); zq <- stats::qnorm(1 - alpha / 2)
+  z <- if (method == "linear") d / se else {
+    if (any(S <= 0 | S >= 1)) stop("`method = \"cloglog\"` needs 0 < S(t) < 1 in both groups.", call. = FALSE)
+    # Sign as for the difference: log(-log S) decreases in S.
+    g <- log(-log(S)); (g[1] - g[2]) / sqrt(sum(v / (S * log(S))^2))
+  }
+  nm <- paste0("Kaplan-Meier survival at t = ", format(t), " (Greenwood, ", method, " scale)")
+  list(test = .bt(method = nm, statistic = z, statistic.label = "z", parameter = NA_real_,
+                  p.value = 2 * stats::pnorm(-abs(z)), z = z, alternative = "two.sided"),
+       effect = .bt(name = paste0("Survival difference at t = ", format(t), " (", lv[2], " - ", lv[1], ")"),
+                    estimate = d, magnitude = NA_character_, conf.low = d - zq * se, conf.high = d + zq * se),
+       at = .bt(group = lv, time = t, n.risk = s$n.risk, surv = S, std.err = s$std.err, conf.low = s$lower,
+                conf.high = s$upper))
+}
+
 # Kaplan-Meier curves with stepped CI bands from (0, 1) and, below the axis, the numbers at risk per group.
-km_plot <- function(fit, lv, group, xlab, risktable = TRUE, times = NULL, subtitle = NULL) {
+km_plot <- function(fit, lv, group, xlab, risktable = TRUE, times = NULL, subtitle = NULL, timepoint = NULL) {
   k <- length(lv); s <- summary(fit, censored = TRUE); g <- factor(sub("^.*=", "", s$strata), lv)
   d <- data.frame(time = s$time, surv = s$surv, lo = s$lower, hi = s$upper, g = g)
   d <- rbind(data.frame(time = 0, surv = 1, lo = 1, hi = 1, g = factor(lv, lv)), d)
@@ -344,6 +416,9 @@ km_plot <- function(fit, lv, group, xlab, risktable = TRUE, times = NULL, subtit
     ggplot2::scale_x_continuous(breaks = br) +
     ggplot2::labs(subtitle = subtitle, x = xlab, y = "Survival probability", colour = group, fill = group) +
     tftheme() + ggplot2::theme(legend.position = "top")
+  # Dashed line at the tested time, kept above the risk table.
+  if (!is.null(timepoint)) p <- p + ggplot2::annotate("segment", x = timepoint, xend = timepoint, y = 0, yend = 1,
+                                                      linetype = "dashed", colour = "grey45")
   if (!risktable) return(p + ggplot2::scale_y_continuous(limits = c(0, 1)))
   nr <- summary(fit, times = br, extend = TRUE)
   rt <- data.frame(time = nr$time, n = nr$n.risk, g = factor(sub("^.*=", "", nr$strata), lv))
