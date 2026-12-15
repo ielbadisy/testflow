@@ -49,8 +49,7 @@ print.testflow <- function(x, ...) {
         tf_bullet("Effect size not reported.")
       } else {
         es <- x$effect_size
-        # Per-term tables (factorial) keep printing their first row only.
-        for (i in if ("term" %in% names(es)) 1L else seq_len(nrow(es))) tf_line(paste0(
+        for (i in seq_len(nrow(es))) tf_line(paste0(
           tf_label(es$name[i]), " ",
           format_stat(es$estimate[i]),
           if ("conf.low" %in% names(es) && !is.na(es$conf.low[i])) {
@@ -109,7 +108,7 @@ print_assumption_line <- function(assumptions) {
 
 format_primary_result <- function(x) {
   if (identical(x$workflow, "correlation_matrix")) {
-    return(paste0("pairwise correlations reported; smallest pairwise ", pstr(primary_p(x))))
+    return(paste0("pairwise correlations reported; smallest adjusted pairwise ", pstr(primary_p(x))))
   }
   if (identical(x$workflow, "outliers")) {
     return(paste0("flagged rows = ", format_count(primary_statistic(x))))

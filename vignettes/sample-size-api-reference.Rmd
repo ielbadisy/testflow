@@ -45,14 +45,14 @@ samplesizecontinuous(
   objective = c("superiority", "noninferiority", "equivalence"),
   delta = NULL, sd = NULL, sd_diff = NULL, expected_difference = 0,
   margin = NULL, alpha = 0.05, power = 0.90, allocation = 1, dropout = 0,
-  n_time = 2, correlation = 0.5
+  n_time = 2, correlation = 0.5, method = c("normal", "t"), baseline_cor = 0
 )
 ```
 
-`delta` doubles as the superiority effect size *or* the non-inferiority/
-equivalence margin, depending on `objective`; `expected_difference` is the
-planned/observed difference \(\Delta\) used only for non-inferiority and
-equivalence.
+`delta` is the superiority effect size; `margin` is the non-inferiority/
+equivalence margin; `expected_difference` is the planned difference
+\(\Delta\) used only for non-inferiority and equivalence. Passing the
+margin as `delta` is deprecated.
 
 ### `design = "parallel"`
 
@@ -72,7 +72,7 @@ samplesizecontinuous(
 
 #### `objective = "noninferiority"`
 
-With \(d_{NI} = \Delta + \delta\) (`delta` is the margin \(\delta\)),
+With \(d_{NI} = \Delta + \delta\) (`margin` is \(\delta\)),
 requiring \(d_{NI} > 0\):
 
 \[
@@ -82,7 +82,7 @@ n_A = \frac{(r+1)\sigma^2(z_{1-\beta}+z_{1-\alpha})^2}{rd_{NI}^2}
 ```{r}
 samplesizecontinuous(
   design = "parallel", objective = "noninferiority",
-  delta = 2, expected_difference = 0.5, sd = 10, alpha = 0.025, power = 0.90
+  margin = 2, expected_difference = 0.5, sd = 10, alpha = 0.025, power = 0.90
 )
 ```
 
@@ -97,7 +97,7 @@ n_A \approx \frac{(r+1)\sigma^2(z_{1-\beta}+z_{1-\alpha})^2}{rd_{EQ}^2}
 ```{r}
 samplesizecontinuous(
   design = "parallel", objective = "equivalence",
-  delta = 4, expected_difference = 1, sd = 10, alpha = 0.05, power = 0.90
+  margin = 4, expected_difference = 1, sd = 10, alpha = 0.05, power = 0.90
 )
 ```
 
@@ -110,7 +110,7 @@ n_A = \frac{(r+1)\sigma^2(z_{1-\beta/2}+z_{1-\alpha})^2}{r\delta^2}
 ```{r}
 samplesizecontinuous(
   design = "parallel", objective = "equivalence",
-  delta = 4, expected_difference = 0, sd = 10, alpha = 0.05, power = 0.90
+  margin = 4, expected_difference = 0, sd = 10, alpha = 0.05, power = 0.90
 )
 ```
 
@@ -133,12 +133,12 @@ samplesizecontinuous(
 
 samplesizecontinuous(
   design = "paired", objective = "noninferiority",
-  delta = 2, expected_difference = 0.5, sd_diff = 10, alpha = 0.025, power = 0.90
+  margin = 2, expected_difference = 0.5, sd_diff = 10, alpha = 0.025, power = 0.90
 )
 
 samplesizecontinuous(
   design = "paired", objective = "equivalence",
-  delta = 4, expected_difference = 0, sd_diff = 10, alpha = 0.05, power = 0.90
+  margin = 4, expected_difference = 0, sd_diff = 10, alpha = 0.05, power = 0.90
 )
 ```
 
@@ -168,13 +168,13 @@ samplesizecontinuous(
 
 samplesizecontinuous(
   design = "repeated", n_time = 4, correlation = 0.3,
-  objective = "noninferiority", delta = 2, expected_difference = 0.5,
+  objective = "noninferiority", margin = 2, expected_difference = 0.5,
   sd_diff = 10, alpha = 0.025, power = 0.90
 )
 
 samplesizecontinuous(
   design = "repeated", n_time = 4, correlation = 0.3,
-  objective = "equivalence", delta = 4, expected_difference = 0,
+  objective = "equivalence", margin = 4, expected_difference = 0,
   sd_diff = 10, alpha = 0.05, power = 0.90
 )
 ```
@@ -312,16 +312,17 @@ samplesizesurvival(
   hr, margin_hr = NULL, lower = NULL, upper = NULL,
   survival_a = NULL, survival_b = NULL,
   alpha = 0.05, power = 0.90, allocation = 1, dropout = 0,
-  method = c("exponential", "ph_only"),
+  method = c("schoenfeld", "freedman"),
   accrual_duration = NULL, follow_up = NULL
 )
 ```
 
 Only `design = "parallel"` with equal allocation is implemented.
 
-### `objective = "superiority"`, `method = "exponential"`
+### `objective = "superiority"`, `method = "schoenfeld"`
 
-Required total events, assuming an exponential hazard:
+Required total events for the log-rank test under proportional hazards
+(Schoenfeld 1981):
 
 \[
 D_{total} = \frac{4(z_{1-\alpha/2}+z_{1-\beta})^2}{[\log(HR)]^2}
@@ -329,21 +330,21 @@ D_{total} = \frac{4(z_{1-\alpha/2}+z_{1-\beta})^2}{[\log(HR)]^2}
 
 ```{r}
 samplesizesurvival(
-  hr = 0.7, method = "exponential", alpha = 0.05, power = 0.90
+  hr = 0.7, method = "schoenfeld", alpha = 0.05, power = 0.90
 )
 ```
 
-### `objective = "superiority"`, `method = "ph_only"`
+### `objective = "superiority"`, `method = "freedman"`
 
-Proportional-hazards-only approximation:
+Freedman (1982) approximation:
 
 \[
-D_{total} = \frac{2(HR+1)^2(z_{1-\alpha/2}+z_{1-\beta})^2}{(HR-1)^2}
+D_{total} = \frac{(HR+1)^2(z_{1-\alpha/2}+z_{1-\beta})^2}{(HR-1)^2}
 \]
 
 ```{r}
 samplesizesurvival(
-  hr = 0.7, method = "ph_only", alpha = 0.05, power = 0.90
+  hr = 0.7, method = "freedman", alpha = 0.05, power = 0.90
 )
 ```
 
@@ -617,7 +618,7 @@ events will be observed - see `?samplesizeprecision` for details.
 ## `samplesizeclusteradjust()`
 
 ```{r, eval = FALSE}
-samplesizeclusteradjust(n_ind, m, rho, cv_m = NULL)
+samplesizeclusteradjust(n_ind, m, rho, cv_m = NULL, arms = 2)
 ```
 
 Inflates an individually randomized sample size `n_ind` by the design
@@ -630,9 +631,18 @@ samplesizeclusteradjust(100, m = 20, rho = 0.02)
 samplesizeclusteradjust(100, m = 20, rho = 0.02, cv_m = 0.3)
 ```
 
-Like `samplesizeadjustdropout()`, this returns a plain integer, not a
-`sample_size` object — it is a post-processing adjustment, not a full
-planning calculation.
+It returns a `sample_size_cluster` object: the design effect, the adjusted
+size per arm (`n_per_group`) and in total (`n_total`), the clusters per arm
+(`clusters_per_group`) and a report. `n_ind` may also be a planning object,
+and `m` or `rho` may be vectors (sensitivity grid in `grid`):
+
+```{r}
+x <- samplesizeclusteradjust(
+  samplesizecontinuous(delta = 5, sd = 10, power = 0.90), m = 20, rho = c(0.01, 0.02)
+)
+x$n_per_group
+x$clusters_per_group
+```
 
 ## `samplesizesequential()`
 

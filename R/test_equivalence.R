@@ -163,7 +163,6 @@ testequivalence <- function(formula, data, lower, upper, type = c("auto", "means
     null_hypothesis = h0
   )
   effect <- .bt(name = paste0(est_name, " (", diff_lab, ")"), estimate = est, magnitude = NA_character_)
-  ci_level <- if (objective == "equivalence") 1 - 2 * alpha else 1 - alpha
 
   plt <- if (plot) {
     # Thick bar: the interval the decision uses (90% for TOST at alpha = 0.05); thin bar: the usual two-sided CI.
@@ -217,7 +216,7 @@ testequivalence <- function(formula, data, lower, upper, type = c("auto", "means
   out$margin <- c(lower = lower, upper = upper)
   out$interpretation <- paste0(
     "The ", out$design, " workflow for ", outcome_nm, " estimated a ", tolower(est_name), " (", diff_lab, ") of ",
-    format_stat(est), ", ", format(100 * ci_level), "% CI [", format_stat(ci[1]), ", ", format_stat(ci[2]), "], against the margin ",
+    format_stat(est), ", ", primary_ci_level_text(out), " CI [", format_stat(ci[1]), ", ", format_stat(ci[2]), "], against the margin ",
     bounds_txt, " (", method, ", ", pstr(p_tost), "). ",
     if (conclusion) {
       if (objective == "equivalence") "Equivalence was shown at this margin." else "Non-inferiority was shown at this margin."

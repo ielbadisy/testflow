@@ -133,12 +133,9 @@ workflow_display <- list(
 # Resolves display metadata for a testflow object: title, outcome/group
 # field labels, and (when the registered field is already a data.frame,
 # or a base table/matrix that can be tidied into one) a results table to
-# print. Anything else the registered field could point at - most
-# notably groups/repeated's post-hoc, which posthoc_groups() (R/posthoc.R)
-# wraps as list(method=, result=, p.adjust.method=) around a raw TukeyHSD/
-# pairwise.htest object rather than a tidy data frame - resolves table_data
-# to NULL and is silently skipped by the caller, matching current behavior
-# rather than crashing or dumping a raw object to the console.
+# print. testgroups()/testdunn() store their post hoc as a list whose
+# `table` element is the tidy table; anything that is not a data frame,
+# table or matrix resolves table_data to NULL and is skipped by the caller.
 workflow_meta <- function(x) {
   meta <- workflow_display[[x$workflow]]
   outcome_label <- meta$outcome_label %||% "Outcome"
@@ -146,7 +143,8 @@ workflow_meta <- function(x) {
   table_field <- meta$table
   table_data <- NULL
   if (!is.null(table_field)) {
-    raw <- if (identical(table_field, "posthoc")) x$posthoc else x$alternative_tests[[table_field]]
+    raw <- if (!identical(table_field, "posthoc")) x$alternative_tests[[table_field]] else
+      if (is.data.frame(x$posthoc)) x$posthoc else x$posthoc$table
     if (is.data.frame(raw)) {
       table_data <- raw
     } else if (is.table(raw) || is.matrix(raw)) {

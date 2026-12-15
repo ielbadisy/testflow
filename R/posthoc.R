@@ -224,18 +224,13 @@ paired_posthoc_numeric <- function(wide, method = c("t", "wilcox"), p.adjust.met
   out
 }
 
+# Tables built on factor(0:1), so a constant measure still gives a 2 x 2 table.
 pairwise_mcnemar <- function(mat, measure_names, p.adjust.method = "BH") {
-  pairs <- utils::combn(seq_along(measure_names), 2, simplify = FALSE)
-  out <- .map_dfr(pairs, function(pair) {
-    tab <- table(mat[, pair[1]], mat[, pair[2]])
-    test <- stats::mcnemar.test(tab)
-    .bt(
-      group1 = measure_names[pair[1]],
-      group2 = measure_names[pair[2]],
-      method = "McNemar test",
-      statistic = unname(test$statistic[1]),
-      p = test$p.value
-    )
+  f <- function(x) factor(x, 0:1)
+  out <- .map_dfr(utils::combn(seq_along(measure_names), 2, simplify = FALSE), function(i) {
+    t <- suppressWarnings(stats::mcnemar.test(table(f(mat[, i[1]]), f(mat[, i[2]]))))
+    .bt(group1 = measure_names[i[1]], group2 = measure_names[i[2]], method = "McNemar test",
+        statistic = unname(t$statistic), p = t$p.value)
   })
   out$p.adj <- stats::p.adjust(out$p, method = p.adjust.method)
   out$p.adjust.method <- p.adjust.method

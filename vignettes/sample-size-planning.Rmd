@@ -111,10 +111,10 @@ compound-symmetry working correlation across the repeated measurements:
 \]
 
 where \(m\) is `n_time` and \(\rho\) is the within-subject `correlation`.
-This design-effect approach is standard for planning an average
-treatment-effect test across repeated, exchangeably correlated measurements;
-it is a `testflow` extension beyond the base paired/parallel formulas and is
-not itself drawn from a specific closed-form textbook example.
+The estimand is a one-sample shift `delta` in each subject's mean over the
+`n_time` visits, tested against 0; \(\sigma_{eff}\) is the SD of that subject
+mean, printed as the "effective SD of the subject mean". This is not a plan
+for a time effect or a time by group interaction.
 
 ```{r}
 repeated_ss <- samplesizecontinuous(
@@ -134,7 +134,7 @@ repeated_ss
 
 Non-inferiority uses a one-sided \(\alpha\) and the distance to the null
 boundary \(d_{NI} = \Delta + \delta\) (with \(\delta\) the non-inferiority
-margin, passed as `delta`, and \(\Delta\) the expected difference, passed as
+margin, passed as `margin`, and \(\Delta\) the expected difference, passed as
 `expected_difference`):
 
 \[
@@ -150,7 +150,7 @@ closed-form correction that uses \(z_{1-\beta/2}\) instead of \(z_{1-\beta}\):
 samplesizecontinuous(
   design = "parallel",
   objective = "noninferiority",
-  delta = 2,
+  margin = 2,
   expected_difference = 0.5,
   sd = 10,
   alpha = 0.025,
@@ -160,7 +160,7 @@ samplesizecontinuous(
 samplesizecontinuous(
   design = "parallel",
   objective = "equivalence",
-  delta = 4,
+  margin = 4,
   expected_difference = 0,
   sd = 10,
   alpha = 0.05,
@@ -249,16 +249,17 @@ converts to a total sample size using the planned survival probabilities.
 
 ### Required events
 
-For superiority under an assumed exponential hazard:
+For superiority, the log-rank events formula under proportional hazards
+(Schoenfeld 1981, `method = "schoenfeld"`, the default):
 
 \[
 D_{total} = \frac{4(z_{1-\alpha/2}+z_{1-\beta})^2}{[\log(HR)]^2}
 \]
 
-or, using the proportional-hazards-only approximation (`method = "ph_only"`):
+or Freedman's (1982) approximation (`method = "freedman"`):
 
 \[
-D_{total} = \frac{2(HR+1)^2(z_{1-\alpha/2}+z_{1-\beta})^2}{(HR-1)^2}
+D_{total} = \frac{(HR+1)^2(z_{1-\alpha/2}+z_{1-\beta})^2}{(HR-1)^2}
 \]
 
 ### Converting events to a total sample size
@@ -422,7 +423,7 @@ Bounds and inflation factors agree with `gsDesign::gsDesign()`
 ## Precision-based sample size
 
 `samplesizeprecision()` sizes a study to a target confidence-interval
-half-width \(w\) instead of power against an effect size — there is no
+half-width \(w\) instead of power against an effect size; there is no
 `power` argument because there is no alternative hypothesis being tested.
 
 Note that `width` is the **half-width** (margin of error), not the full
@@ -552,14 +553,15 @@ parallel_ss <- samplesizecontinuous(
   design = "parallel", objective = "superiority",
   delta = 5, sd = 10, alpha = 0.05, power = 0.90
 )
-samplesizeclusteradjust(unname(parallel_ss$n_adjusted["A"]), m = 20, rho = 0.02)
+cluster_ss <- samplesizeclusteradjust(parallel_ss, m = 20, rho = 0.02)
+cluster_ss
+cluster_ss$clusters_per_group
 ```
 
-Unlike the other `samplesize*()` functions, this one returns a plain
-integer rather than a `sample_size` object, since it is a post-processing
-adjustment applied to an already-computed sample size rather than a full
-planning calculation in its own right — the same shape as
-`samplesizeadjustdropout()`.
+The result is a `sample_size_cluster` object: design effect, adjusted size
+per arm (`n_per_group`) and in total (`n_total`), clusters per arm, a report
+sentence and a plot of the adjusted size against the ICC. `n_ind` may be a
+planning object, as here, or a number per arm.
 
 ## Dropout adjustment and reporting
 
@@ -590,9 +592,8 @@ as.data.frame(paired_ss)
 | Precision | one-sample, two-sample, log-OR | CI half-width (no power/objective) | continuous and binary CI-width formulas |
 | Group sequential | any (normal test statistic) | superiority, one- or two-sided, optional binding or non-binding futility | O'Brien-Fleming, Pocock, Lan-DeMets spending; recursive numerical integration |
 
-`samplesizeclusteradjust()` and `samplesizeadjustdropout()` are
-post-processing helpers that adjust an already-computed sample size rather
-than planning one from scratch.
+`samplesizeclusteradjust()` and `samplesizeadjustdropout()` adjust an
+already-computed sample size rather than planning one from scratch.
 
 ## Reference
 

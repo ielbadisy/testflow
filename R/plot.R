@@ -200,11 +200,14 @@ ratio_plot <- function(tab, xlab, vars, units = NULL, crude = NULL, subtitle = N
 # Post hoc table drawn as one row per pair: estimate (with simultaneous CI when the method gives one), or the
 # adjusted p-value on a log scale when the method gives no estimate. Vermillion: adjusted p < alpha.
 posthoc_plot <- function(tb, method, subtitle = NULL, alpha = 0.05, xlab = "Estimate") {
-  d <- as.data.frame(tb); lab <- paste(d$group2, "-", d$group1)
+  d <- as.data.frame(tb); lab <- paste(d$group1, "-", d$group2)
   d$pair <- factor(lab, rev(lab)); d$sig <- !is.na(d$p.adj) & d$p.adj < alpha
   d$lab <- vapply(d$p.adj, function(p) if (is.na(p)) "" else sub("^p", "adj. p", pstr(p)), "")
   est <- !is.null(d$estimate) && any(!is.na(d$estimate)); ci <- est && any(!is.na(d$conf.low))
-  cap <- paste0(method, ". Vermillion: adjusted p < ", alpha, if (ci) "; bars: simultaneous 95% CI" else "", ".")
+  # Tukey and Games-Howell give simultaneous intervals; pairwise Welch / Wilcoxon give one CI per pair.
+  sim <- grepl("Tukey|Games-Howell", method)
+  cap <- paste0(method, ". Vermillion: adjusted p < ", alpha,
+                if (ci) if (sim) "; bars: simultaneous 95% CI" else "; bars: per-comparison (unadjusted) CI", ".")
   p <- if (est) {
     ggplot2::ggplot(d, ggplot2::aes(x = .data$estimate, y = .data$pair)) +
       ggplot2::geom_vline(xintercept = 0, linetype = "dashed", colour = TFCOL[["line"]]) +
@@ -226,9 +229,10 @@ posthoc_plot <- function(tb, method, subtitle = NULL, alpha = 0.05, xlab = "Esti
 
 POSTHOC_XLAB <- c(Tukey = "Mean difference", "Games-Howell" = "Mean difference", Dunn = "Mean rank difference",
                   "Conover" = "Mean rank difference", Dwass = "Hodges-Lehmann shift",
-                  Nemenyi = "Mean rank difference")
+                  Nemenyi = "Mean rank difference", "Welch t" = "Mean difference",
+                  "Wilcoxon rank-sum" = "Hodges-Lehmann shift")
 
-# Axis label from the method name; the pair labels on the y axis read "group2 - group1".
+# Axis label from the method name; the pair labels on the y axis read "group1 - group2".
 phlab <- function(method) {
   hit <- names(POSTHOC_XLAB)[vapply(names(POSTHOC_XLAB), grepl, NA, x = method, fixed = TRUE)]
   if (length(hit)) POSTHOC_XLAB[[hit[1]]] else "Estimate"
@@ -242,8 +246,9 @@ noph <- function(x) if (is.null(x$posthoc))
 #' @param x A `testflow_groups` object from [testgroups()] or a
 #'   `testflow_repeated` object from [testrepeated()] or [testrepeatedlong()].
 #' @param type `"data"` (default) draws the stored plot; `"posthoc"` draws the
-#'   post hoc table, one row per pair (group2 minus group1): the estimate with
-#'   its simultaneous 95% CI where the method gives one (Tukey, Games-Howell),
+#'   post hoc table, one row per pair (group1 minus group2): the estimate with
+#'   its simultaneous 95% CI where the method gives one (Tukey, Games-Howell)
+#'   or its per-comparison CI (pairwise Welch t and Wilcoxon rank-sum tests),
 #'   the estimate alone for the rank tests (mean rank difference, or the
 #'   Hodges-Lehmann shift for DSCF), or the adjusted p-value on a log scale
 #'   when the method gives no estimate. Pairs with adjusted p below `alpha`

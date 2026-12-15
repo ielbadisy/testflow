@@ -74,11 +74,7 @@ h0_one <- function(outcome, mu, alternative, what) {
 }
 
 # Matched-pairs rank-biserial r of x - mu (zeros dropped), as for paired data; magnitude on the 0.1/0.3/0.5 scale.
-rank_biserial_one_sample <- function(x, mu = 0) {
-  e <- rank_biserial_paired(rep(mu, length(x)), x)
-  e$name <- "Matched-pairs rank-biserial r"; e$magnitude <- magnitude_w(e$estimate)
-  e
-}
+rank_biserial_one_sample <- function(x, mu = 0) rank_biserial_paired(rep(mu, length(x)), x)
 
 sign_test <- function(d, alternative) {
   if (all(d == 0)) return(na_htest(c("number of successes" = 0), c("number of trials" = 0), "Sign test"))

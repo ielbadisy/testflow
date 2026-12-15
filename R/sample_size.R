@@ -2,10 +2,11 @@
 #'
 #' @description
 #' `samplesize()` dispatches to endpoint-specific planning helpers for
-#' continuous, binary, survival, and ordinal planning problems.
+#' continuous, binary, survival, ordinal and multinomial planning problems.
 #'
-#' @param endpoint Endpoint family: `continuous`, `binary`, `survival`, or
-#'   `ordinal`.
+#' @param endpoint Endpoint family: `continuous`, `binary`, `survival`,
+#'   `ordinal`, or `multinomial` (goodness of fit, [samplesizemultinomial()];
+#'   `design` and `objective` are ignored).
 #' @param design Study design: `parallel`, `paired`, or `repeated`.
 #' @param objective Planning objective: `superiority`, `noninferiority`,
 #'   `equivalence`, or `precision` depending on endpoint.
@@ -16,7 +17,9 @@
 #' @references
 #' Julious SA. *Sample Sizes for Clinical Trials*. Chapman & Hall/CRC; 2010.
 #' @export
-samplesize <- function(endpoint = c("continuous", "binary", "survival", "ordinal"), design = c("parallel", "paired", "repeated"), objective = c("superiority", "noninferiority", "equivalence"), ...) {
+samplesize <- function(endpoint = c("continuous", "binary", "survival", "ordinal", "multinomial"),
+                       design = c("parallel", "paired", "repeated"),
+                       objective = c("superiority", "noninferiority", "equivalence"), ...) {
   endpoint <- match.arg(endpoint)
   design <- match.arg(design)
   objective <- match.arg(objective)
@@ -25,7 +28,8 @@ samplesize <- function(endpoint = c("continuous", "binary", "survival", "ordinal
     continuous = samplesizecontinuous(design = design, objective = objective, ...),
     binary = samplesizebinary(design = design, objective = objective, ...),
     survival = samplesizesurvival(design = design, objective = objective, ...),
-    ordinal = samplesizeordinal(design = design, objective = objective, ...)
+    ordinal = samplesizeordinal(design = design, objective = objective, ...),
+    multinomial = samplesizemultinomial(...)
   )
 }
 
@@ -2001,12 +2005,15 @@ plot.sample_size <- function(x, type = c("both", "curve", "summary"), vary = NUL
       ggplot2::geom_vline(xintercept = tn, linetype = "dashed", colour = "grey55") +
       ggplot2::geom_line(colour = TFCOL[["a1"]], linewidth = 0.9) +
       ggplot2::annotate("point", x = tn, y = pt, colour = TFCOL[["a2"]], size = 2.5) +
-      ggplot2::annotate("text", x = tn, y = 0.05, hjust = -0.08, vjust = 0, size = 3,
+      ggplot2::annotate("text", x = tn, y = 0.05, hjust = 1.08, vjust = 0, size = 3,
                         label = paste0("planned n = ", format_sample_count(tn))) +
       ggplot2::scale_y_continuous(labels = function(b) paste0(100 * b, "%"), limits = c(0, 1)) +
       ggplot2::labs(subtitle = sub, caption = switch(cd$power_label[1],
                       "normal approximation" = "Power curve: normal approximation scaled to the computed sample size.",
-                      "noncentral t" = "Power curve: exact noncentral t."),
+                      "noncentral t" = "Power curve: exact noncentral t.",
+                      "noncentral chi-square" = "Power curve: exact noncentral chi-square.",
+                      "kappa" = "Power curve: design formula of the kappa test.",
+                      "icc" = "Power curve: normal approximation of the ICC F test."),
                     x = cd$n_label[1], y = "Power") +
       tftheme()
   }

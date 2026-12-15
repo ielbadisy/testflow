@@ -70,19 +70,9 @@ testrepeatedcategorical <- function(data, measures, id = NULL, alpha = 0.05, plo
   } else NULL
   h0 <- paste0("H0: responses are exchangeable across ", paste(measure_nms, collapse = ", "),
                " (implies equal proportions of ", ev, ").")
-  pw <- mcnemar_pairs(mat, measure_nms)
+  pw <- pairwise_mcnemar(mat, measure_nms)
   out <- new_testflow("repeated_categorical", "repeated categorical measurements", paste(measure_nms, collapse = ", "), data = df, descriptives = counts, assumptions = assumption_checks(assumption_check("Repeated binary measurements", "assumed", "Same subjects should be measured at 3 or more time points."), assumption_check("Complete repeated data", ifelse(nrow(df) == nrow(mat), "acceptable", "warning"), "Missingness should be handled explicitly or via complete-case analysis.")), recommended = list(test = "Cochran Q test"), primary_test = add_null_hypothesis(safe_tidy_htest(test, "Cochran Q test"), h0), alternative_tests = list(pairwise_mcnemar = pw), posthoc = pw, effect_size = effect, plot = plt, call = match.call(), subclass = "repeated_categorical")
   out$interpretation <- make_report(out, alpha)
   out
 }
 
-# Pairwise McNemar tests on tables built on factor(0:1), so a constant measure still gives a 2 x 2 table.
-mcnemar_pairs <- function(mat, nms, p.adjust.method = "BH") {
-  f <- function(x) factor(x, 0:1)
-  out <- .map_dfr(utils::combn(seq_along(nms), 2, simplify = FALSE), function(i) {
-    t <- suppressWarnings(stats::mcnemar.test(table(f(mat[, i[1]]), f(mat[, i[2]]))))
-    .bt(group1 = nms[i[1]], group2 = nms[i[2]], method = "McNemar test", statistic = unname(t$statistic), p = t$p.value)
-  })
-  out$p.adj <- stats::p.adjust(out$p, p.adjust.method); out$p.adjust.method <- p.adjust.method
-  out
-}

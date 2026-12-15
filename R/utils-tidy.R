@@ -141,11 +141,17 @@ primary_dfs <- function(t) {
 
 # Statistic, df and p of the primary test as text, e.g. "t(33.10) = 1.50, p = .143". F tests carry both
 # df (num.df or parameter, then den.df or df.error); other tests carry a single `parameter`.
+# A `statistic.label` column names the statistic (no df; counts print as integers); a one-sided test that
+# stores its signed `z` (log-rank) prints z.
 primary_text <- function(x) {
-  stat <- primary_statistic(x)
+  t <- x$primary_test; stat <- primary_statistic(x); p <- pstr(primary_p(x))
+  z <- first_or_na(t$z); lab <- first_or_na(t$statistic.label)
+  if (!is.na(z) && !identical(first_or_na(t$alternative), "two.sided")) return(paste0(stat_text("z", z), ", ", p))
+  if (!is.na(lab) && !is.na(stat))
+    return(paste0(lab, " = ", if (stat == round(stat)) format_count(stat) else format_stat(stat), ", ", p))
   sym <- stat_symbol(x$recommended$test %||% x$recommended)
   df <- switch(sym, "F" = primary_dfs(x), "t" = , "Q" = , "chi-square" = primary_dfs(x)[1])
-  paste0(if (!is.na(stat)) paste0(stat_text(sym, stat, df), ", "), pstr(primary_p(x)))
+  paste0(if (!is.na(stat)) paste0(stat_text(sym, stat, df), ", "), p)
 }
 
 primary_ci <- function(x) {

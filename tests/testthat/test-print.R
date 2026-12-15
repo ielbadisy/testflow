@@ -137,11 +137,10 @@ test_that("print.testflow surfaces per-term results tables", {
   expect_true(any(grepl("Rater 1", agree_txt, fixed = TRUE)) && any(grepl("Rater 2", agree_txt, fixed = TRUE)))
   expect_false(any(grepl("Var1", agree_txt, fixed = TRUE)))
 
-  # groups' post-hoc is a wrapped TukeyHSD/pairwise.htest object, not a
-  # tidy data frame - must be silently skipped, not error or dump raw output.
+  # groups' post-hoc is a list whose `table` element is the tidy table; it is printed.
   cardio <- makecardiodata(90)
   grp_txt <- capture.output(print(testgroups(sbp_3m ~ treatment, data = cardio)))
-  expect_false(any(grepl("Post-hoc comparisons", grp_txt, fixed = TRUE)))
+  expect_true(any(grepl("Post-hoc comparisons", grp_txt, fixed = TRUE)))
 
   # repeated's post-hoc IS a tidy table and should render.
   rep_txt <- capture.output(print(testrepeated(cardio, c(sbp_baseline, sbp_3m, sbp_6m), id = id)))

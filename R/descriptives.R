@@ -28,9 +28,8 @@ descriptives_numeric <- function(data, vars, group = NULL) {
   }
 
   g <- data[[group]]
-  # dplyr::group_by() treats NA as its own group; match that (NA group last,
-  # matching dplyr's sort order).
-  lvls <- sort(unique(as.character(g[!is.na(g)])))
+  # Factor groups (groups, measures, design cells) keep their level order; others are sorted. NA group last.
+  lvls <- if (is.factor(g)) levels(droplevels(g)) else sort(unique(as.character(g[!is.na(g)])))
   if (anyNA(g)) lvls <- c(lvls, NA_character_)
 
   out <- .map_dfr(lvls, function(lv) {
