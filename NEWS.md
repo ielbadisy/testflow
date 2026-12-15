@@ -1,3 +1,36 @@
+# testflow 1.4.0
+
+## New functions
+
+* `samplesizeanova()`: one-way ANOVA with `k` equal groups, effect as Cohen's `f` or group `means` + common `sd`;
+  noncentral F (same n as `pwr::pwr.anova.test()` and `stats::power.anova.test()`).
+* `samplesizecochranq()`: subjects for Cochran's Q over `k` binary repeated measures, from the expected
+  proportions and a common `correlation` or the mean pairwise `discordance`; noncentral chi-square approximation,
+  checked by simulation against `testrepeatedcategorical()`.
+* `samplesizeauc()`: AUC precision (CI half-width) or power for `H0: AUC = auc0`, Hanley-McNeil or binormal
+  (Obuchowski) variance, controls per case (`ratio`) or unselected sampling (`prevalence`).
+
+## New arguments
+
+* `samplesizesurvival(allocation =)`: unequal allocation (n_B / n_A) in the Schoenfeld and Freedman formulas and
+  the non-inferiority / equivalence approximations (it used to stop unless 1).
+* `testsurvival(timepoint =, method = c("linear", "cloglog"))`: test of equal Kaplan-Meier survival at a fixed
+  time (Greenwood variance) as the primary result, with the survival difference and its CI as effect size,
+  `H0: S1(t) = S2(t)`, the log-rank test in `$alternative_tests$logrank` and a dashed line at t on the plot.
+* `samplesizekappa(weights = c("unweighted", "linear", "quadratic"))`: weighted kappa for ordered categories
+  (Fleiss-Cohen-Everitt variance, as `vcd::Kappa()`).
+* `testdiagnostic(primary = c("accuracy", "targets"))`: with `se0` and/or `sp0`, `"targets"` makes the target
+  tests the primary result; with both targets the p-values are Holm-adjusted.
+
+## Improvements
+
+* `testmultinomial()`: Cohen's w has a confidence interval (noncentral chi-square inversion, as
+  `effectsize::cohens_w(alternative = "two.sided")`).
+* `testcategorical()`: new `$alternative_tests$cohens_w` (w with its CI) for every table; Cramer's V has a CI
+  (printed and in the report for tables larger than 2 x 2).
+* `testdiagnostic()` with both `se0` and `sp0`: the targets table, `summary()` and `report()` add Holm-adjusted
+  p-values.
+
 # testflow 1.3.1
 
 ## Breaking changes
