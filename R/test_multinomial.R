@@ -14,9 +14,23 @@
 #' expected counts and an exact binomial test of that category's proportion
 #' against its expected proportion (`p`), with Benjamini-Hochberg adjusted
 #' p-values (`p.adj`).
+#'
+#' When `p` comes from parameters estimated on the same counts (for example a
+#' binomial or Poisson fit), the null is composite and the reference
+#' distribution has \eqn{k - 1 - m} degrees of freedom, with \eqn{m} =
+#' `estimated` (Fisher 1924; Cramer 1946, Sec. 30.3), valid for estimates
+#' from the grouped data (multinomial ML or minimum chi-square). The
+#' statistic is unchanged; only the df and the p-value move, and the
+#' assumption checks say so. Same df as `vcd::goodfit()`.
+#'
+#' The null probabilities are stated in the null hypothesis (and so in the
+#' report): "equally likely" when `p = NULL`, otherwise the vector `p`.
 #' @param data A data frame.
 #' @param outcome Categorical outcome column.
-#' @param p Expected probabilities, or `NULL` for equal probabilities.
+#' @param p Expected probabilities, or `NULL` (default) for equal
+#'   probabilities 1/k.
+#' @param estimated Number of parameters estimated from the same counts to
+#'   build `p` (default 0). The df become \eqn{k - 1 -} `estimated`.
 #' @param alpha Significance level.
 #' @param plot Logical; include a ggplot object.
 #' @param na.rm Logical; remove missing values.
@@ -30,19 +44,28 @@
 #' the probable in the case of a correlated system of variables is such that it
 #' can be reasonably supposed to have arisen from random sampling.
 #' \emph{Philosophical Magazine}, 50(302), 157-175.
+#'
+#' Fisher, R. A. (1924). The conditions under which chi square measures the
+#' discrepancy between observation and hypothesis. \emph{Journal of the Royal
+#' Statistical Society}, 87(3), 442-450.
+#'
+#' Cramer, H. (1946). \emph{Mathematical Methods of Statistics}. Princeton.
 #' @export
-testmultinomial <- function(data, outcome, p = NULL, alpha = 0.05, plot = TRUE, na.rm = TRUE) {
+testmultinomial <- function(data, outcome, p = NULL, alpha = 0.05, plot = TRUE, na.rm = TRUE, estimated = 0) {
   outcome_nm <- rlang::as_name(rlang::ensym(outcome))
   df <- drop_missing(data, outcome_nm, na.rm = na.rm)
   counts <- as.numeric(table(df[[outcome_nm]]))
   levels <- names(table(df[[outcome_nm]]))
   warn_if(length(counts) < 2, "Multinomial goodness-of-fit requires at least two outcome categories.")
-  if (is.null(p)) {
-    warning("No expected probabilities supplied; using equal probabilities.", call. = FALSE)
-    p <- rep(1 / length(counts), length(counts))
-  }
+  k <- length(counts); eq <- is.null(p)
+  if (eq) p <- rep(1 / k, k)
+  df_gof <- k - 1 - estimated
+  if (df_gof < 1) stop("`estimated` must leave at least 1 degree of freedom (k - 1 - estimated >= 1).", call. = FALSE)
   expected <- sum(counts) * p
   chisq <- suppressWarnings(stats::chisq.test(x = counts, p = p))
+  if (estimated > 0) {
+    chisq$parameter[] <- df_gof; chisq$p.value <- stats::pchisq(chisq$statistic[[1]], df_gof, lower.tail = FALSE)
+  }
   expected_ok <- all(expected >= 5)
   pairwise <- .map_dfr(seq_along(counts), function(i) {
     bt <- stats::binom.test(counts[i], sum(counts), p = p[i])
@@ -51,7 +74,7 @@ testmultinomial <- function(data, outcome, p = NULL, alpha = 0.05, plot = TRUE, 
   pairwise$p.adj <- stats::p.adjust(pairwise$p, method = "BH")
   pairwise$p.adjust.method <- "BH"
   w <- sqrt(unname(chisq$statistic) / sum(counts))
-  effect <- .bt(name = "Cohen's w", estimate = w, magnitude = magnitude_cramers_v(w))
+  effect <- .bt(name = "Cohen's w", estimate = w, magnitude = magnitude_w(w))
   plt <- if (plot) {
     pd <- data.frame(level = factor(levels, levels), O = counts, E = expected, r = (counts - expected) / sqrt(expected))
     ggplot2::ggplot(pd, ggplot2::aes(x = .data$level)) +
@@ -66,8 +89,14 @@ testmultinomial <- function(data, outcome, p = NULL, alpha = 0.05, plot = TRUE, 
                     x = outcome_nm, y = "Count") +
       tftheme() + ggplot2::theme(panel.grid.major.x = ggplot2::element_blank())
   } else NULL
-  h0 <- paste0("H0: the distribution of ", outcome_nm, " follows the expected probabilities.")
-  out <- new_testflow("multinomial", "one multinomial categorical variable", outcome_nm, data = df, descriptives = descriptives_categorical(df, outcome_nm), assumptions = assumption_checks(check_independence_note(), assumption_check("Expected category counts", ifelse(expected_ok, "acceptable", "warning"), ifelse(expected_ok, "Chi-square approximation is reasonable.", "Some expected counts are small; consider exact or simulation-based alternatives."), details = paste0("min expected = ", format(min(expected), digits = 3)))), recommended = list(test = "Chi-square goodness-of-fit", rationale = ifelse(expected_ok, "Expected counts are adequate.", "Expected counts are small; interpret the chi-square approximation with caution.")), primary_test = add_null_hypothesis(safe_tidy_htest(chisq, "Chi-square goodness-of-fit"), h0), alternative_tests = list(pairwise_binomial = pairwise), effect_size = effect, plot = plt, call = match.call(), subclass = "multinomial")
+  pv <- paste0(levels, ": ", signif(p, 3), collapse = ", ")
+  h0 <- if (eq) paste0("H0: the ", k, " categories of ", outcome_nm, " are equally likely (p = 1/", k, " each).") else
+    paste0("H0: the distribution of ", outcome_nm, " follows p = (", pv, ")",
+           if (estimated > 0) paste0(", with ", estimated, " parameter", if (estimated > 1) "s", " estimated from the data"), ".")
+  est_chk <- if (estimated > 0) assumption_check("Estimated parameters", "assumed", paste0(
+    estimated, " parameter", if (estimated > 1) "s", " estimated from the counts: df = k - 1 - ", estimated, " = ", df_gof,
+    "."), details = "valid for grouped-data (multinomial ML or minimum chi-square) estimates")
+  out <- new_testflow("multinomial", "one multinomial categorical variable", outcome_nm, data = df, descriptives = descriptives_categorical(df, outcome_nm), assumptions = assumption_checks(check_independence_note(), est_chk, assumption_check("Expected category counts", ifelse(expected_ok, "acceptable", "warning"), ifelse(expected_ok, "Chi-square approximation is reasonable.", "Some expected counts are small; consider exact or simulation-based alternatives."), details = paste0("min expected = ", format(min(expected), digits = 3)))), recommended = list(test = "Chi-square goodness-of-fit", rationale = ifelse(expected_ok, "Expected counts are adequate.", "Expected counts are small; interpret the chi-square approximation with caution.")), primary_test = add_null_hypothesis(safe_tidy_htest(chisq, "Chi-square goodness-of-fit"), h0), alternative_tests = list(pairwise_binomial = pairwise), effect_size = effect, plot = plt, call = match.call(), subclass = "multinomial")
   out$posthoc <- pairwise
   out$interpretation <- make_report(out, alpha)
   out

@@ -12,6 +12,22 @@
 #'   Bergsma (2013) bias-corrected V is reported instead.
 #' @param event For 2 x 2 tables, the outcome level counted as the event.
 #'   Default `NULL` uses the second level of the outcome.
+#' @param correct Logical; apply Yates' continuity correction to the 2 x 2
+#'   chi-square test (as `stats::chisq.test(correct = )`). Default `FALSE`
+#'   (uncorrected Pearson chi-square). Ignored for larger tables and for the
+#'   effect sizes.
+#' @details
+#' The test is chosen from the expected counts: Pearson's chi-square when all
+#' expected counts are at least `fisher_threshold`, Fisher's exact test
+#' otherwise. `$recommended$rationale` (printed under "Recommended test")
+#' names the rule and the smallest expected count.
+#'
+#' The headline effect size (`$effect_size`) depends on the table. For a
+#' 2 x 2 table it is the risk difference of the second group level versus the
+#' first, for the `event` level of the outcome, with its Newcombe interval;
+#' RR, OR and NNT stay in `$alternative_tests$effect_measures`, and Cramer's V
+#' (phi) in `$alternative_tests$cramers_v`. For larger tables it is Cramer's V
+#' (bias-corrected with `biascorrect = TRUE`).
 #' @return A `testflow` object with class `testflow_categorical`. The object is
 #' a list containing the cleaned data, categorical descriptives, assumption
 #' checks, recommended association test, primary test result with null
@@ -53,27 +69,36 @@
 #' \emph{Journal of the Korean Statistical Society}, 42(3), 323-328.
 #' @export
 testcategorical <- function(formula, data, y = NULL, alpha = 0.05, fisher_threshold = 5, plot = TRUE, na.rm = TRUE, biascorrect = FALSE,
-                            event = NULL) {
+                            event = NULL, correct = FALSE) {
   vars <- resolve_formula_pair(tf_formula_arg(substitute(formula), parent.frame()), tf_formula_arg(substitute(data), parent.frame()), substitute(y), missing(y), rhs_label = "y")
   x_nm <- vars$outcome
   y_nm <- vars$group
   data_obj <- resolve_data_first_or_formula(formula, data)
   df <- drop_missing(data_obj, c(x_nm, y_nm), na.rm = na.rm)
   tab <- table(df[[x_nm]], df[[y_nm]])
-  chi <- suppressWarnings(stats::chisq.test(tab, correct = FALSE))
+  is22 <- all(dim(tab) == 2)
+  chi <- suppressWarnings(stats::chisq.test(tab, correct = correct))
   fisher <- .fisher_safe(tab)
   use_fisher <- any(chi$expected < fisher_threshold)
   fisher_label <- if (grepl("Monte Carlo", fisher$method, fixed = TRUE)) fisher$method else "Fisher exact test"
-  recommendation <- if (use_fisher) fisher_label else "Chi-square test of independence"
+  chi_label <- paste0("Chi-square test of independence", if (correct && is22) " (Yates continuity correction)")
+  recommendation <- if (use_fisher) fisher_label else chi_label
   primary <- if (use_fisher) fisher else chi
-  effect <- cramers_v(tab, biascorrect = biascorrect)
+  ne <- sum(chi$expected < fisher_threshold); th <- format(fisher_threshold)
+  rationale <- paste0(recommendation, " chosen: ", if (use_fisher) paste0(ne, " of ", length(chi$expected),
+                      " expected counts < ", th) else paste0("all expected counts >= ", th),
+                      " (smallest ", format(min(chi$expected), digits = 3), ").")
+  v <- cramers_v(tab, biascorrect = biascorrect)
   expected <- check_expected_counts(tab, fisher_threshold)
-  em <- if (all(dim(tab) == 2)) effect_measures_2x2(tab, event, alpha)
+  em <- if (is22) effect_measures_2x2(tab, event, alpha)
+  effect <- if (is22) .bt(name = paste0("Risk difference, ", em$comparison[1], ", event ", em$event[1]),
+                          estimate = em$estimate[1], conf.low = em$conf.low[1], conf.high = em$conf.high[1],
+                          magnitude = NA_character_) else v
   plt <- if (plot) stack_plot(df[[y_nm]], df[[x_nm]], y_nm, x_nm, plot_subtitle(recommendation, primary),
-                              paste(c(effstr(effect), emstr(em, alpha)), collapse = "\n"), event = em$event[1]) else NULL
+                              if (is22) emstr(em, alpha) else effstr(v), event = em$event[1]) else NULL
   h0 <- h0_no_association(x_nm, y_nm)
-  out <- new_testflow("categorical", "two categorical variables", x_nm, y_nm, data = df, descriptives = descriptives_categorical(df, c(x_nm, y_nm)), assumptions = assumption_checks(check_independence_note(), expected), recommended = list(test = recommendation), primary_test = add_null_hypothesis(safe_tidy_htest(primary, recommendation), h0), alternative_tests = list(chi_square = add_null_hypothesis(safe_tidy_htest(chi, "Chi-square test of independence"), h0), fisher = add_null_hypothesis(safe_tidy_htest(fisher, fisher_label), h0),
-                      effect_measures = em), posthoc = cell_residuals(chi),
+  out <- new_testflow("categorical", "two categorical variables", x_nm, y_nm, data = df, descriptives = descriptives_categorical(df, c(x_nm, y_nm)), assumptions = assumption_checks(check_independence_note(), expected), recommended = list(test = recommendation, rationale = rationale), primary_test = add_null_hypothesis(safe_tidy_htest(primary, recommendation), h0), alternative_tests = list(chi_square = add_null_hypothesis(safe_tidy_htest(chi, chi_label), h0), fisher = add_null_hypothesis(safe_tidy_htest(fisher, fisher_label), h0),
+                      effect_measures = em, cramers_v = if (is22) v), posthoc = cell_residuals(chi),
                       effect_size = effect, plot = plt, call = match.call(), subclass = "categorical")
   out$interpretation <- make_report(out, alpha)
   out
