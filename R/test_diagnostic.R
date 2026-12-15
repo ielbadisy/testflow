@@ -16,8 +16,15 @@
 #'   \eqn{H_0: Se \le se_0} (or \eqn{Sp \le sp_0}) against the target being
 #'   exceeded, stored in `$alternative_tests$targets` and shown by `print()`
 #'   (a "Target tests" block), `summary()` (one line per target) and
-#'   `report()` (a closing sentence). The primary result stays the accuracy
-#'   test. Default `NULL` (no target test).
+#'   `report()` (a closing sentence). With both targets the table adds Holm
+#'   adjusted p-values (`p.adj`). Default `NULL` (no target test).
+#' @param primary `"accuracy"` (default) keeps the accuracy test as the
+#'   primary result; `"targets"` (needs `se0` and/or `sp0`) makes the target
+#'   test(s) the primary result: one row per target in `$primary_test`, with
+#'   the Holm-adjusted p-value in `p.value` (and the raw one in
+#'   `p.unadjusted`) when both targets are given, sensitivity and/or
+#'   specificity with their CIs as the effect size, and the accuracy test
+#'   moved to `$alternative_tests$accuracy`.
 #' @return A `testflow` object with class `testflow_diagnostic`. The object
 #' is a list containing the cleaned data, categorical descriptives, the
 #' accuracy-vs-no-information-rate test as the primary result with null
@@ -53,7 +60,11 @@
 #' \eqn{P(X \ge TP \mid X \sim Bin(TP + FN, se_0))} and
 #' \eqn{P(X \ge TN \mid X \sim Bin(TN + FP, sp_0))}. They answer the usual
 #' design question of a diagnostic study, whether the test reaches the
-#' minimum acceptable sensitivity or specificity.
+#' minimum acceptable sensitivity or specificity. When both are tested, the
+#' Holm step-down adjustment over the two one-sided p-values keeps the
+#' familywise error rate at \eqn{\alpha}: the smaller p is multiplied by 2,
+#' the larger is kept, each capped at 1 and at the adjusted value before it
+#' (`stats::p.adjust(method = "holm")`).
 #' @references
 #' Simel DL, Samsa GP, Matchar DB. Likelihood ratios with confidence:
 #' sample size estimation for diagnostic test studies. *Journal of Clinical
@@ -66,8 +77,10 @@
 #' *BMJ*. 1994;308(6943):1552.
 #' @export
 testdiagnostic <- function(data, test, reference, alpha = 0.05, plot = TRUE, na.rm = TRUE, ci = c("exact", "wilson"),
-                           se0 = NULL, sp0 = NULL) {
-  ci <- match.arg(ci)
+                           se0 = NULL, sp0 = NULL, primary = c("accuracy", "targets")) {
+  ci <- match.arg(ci); primary <- match.arg(primary)
+  if (primary == "targets" && is.null(se0) && is.null(sp0))
+    stop("`primary = \"targets\"` needs `se0` and/or `sp0`.", call. = FALSE)
   test_nm <- rlang::as_name(rlang::ensym(test))
   reference_nm <- rlang::as_name(rlang::ensym(reference))
   df <- drop_missing(data, c(test_nm, reference_nm), na.rm = na.rm)
@@ -116,7 +129,7 @@ testdiagnostic <- function(data, test, reference, alpha = 0.05, plot = TRUE, na.
   nir <- max((tp + fn) / n, (fp + tn) / n)
   acc_test <- stats::binom.test(tp + tn, n, p = nir, alternative = "greater")
   # Number correct as the statistic, one-sided p, and the two-sided accuracy interval of the table (as caret).
-  primary <- .bt(method = "Accuracy vs. no-information rate (one-sided exact binomial test, statistic = number correct)",
+  acc <- .bt(method = "Accuracy vs. no-information rate (one-sided exact binomial test, statistic = number correct)",
                  statistic = tp + tn, statistic.label = "number correct", trials = n, estimate = accuracy, nir = nir,
                  p.value = acc_test$p.value,
                  conf.low = acc_ci[1], conf.high = acc_ci[2], alternative = "greater")
@@ -128,7 +141,28 @@ testdiagnostic <- function(data, test, reference, alpha = 0.05, plot = TRUE, na.
     .bt(metric = m, estimate = v[2] / v[3], target = v[1], successes = as.integer(v[2]), trials = as.integer(v[3]), p.value = b$p.value,
         conf.low = exact_ci(v[2], v[3])[1], conf.high = exact_ci(v[2], v[3])[2])
   })
+  if (NROW(targets) == 2) { targets$p.adj <- stats::p.adjust(targets$p.value, "holm"); targets$p.adjust.method <- "holm" }
   effect <- .bt(name = "Accuracy", estimate = accuracy, magnitude = NA_character_)
+  acc <- add_null_hypothesis(acc, h0); first <- acc; rec <- "Diagnostic accuracy (2x2 table): exact binomial test of the number correct vs the no-information rate, one-sided"
+  sub <- paste0("Accuracy ", round(100 * accuracy, 1), "% vs no-information rate ", round(100 * nir, 1), "%, ",
+                pstr(acc_test$p.value))
+  if (primary == "targets") {
+    two <- nrow(targets) == 2
+    first <- add_null_hypothesis(.bt(
+      method = paste0(targets$metric, " vs target (one-sided exact binomial", if (two) ", Holm-adjusted", ")"),
+      metric = targets$metric, statistic = targets$successes,
+      statistic.label = c(Sensitivity = "true positives", Specificity = "true negatives")[targets$metric],
+      trials = targets$trials, estimate = targets$estimate, target = targets$target,
+      p.value = targets$p.adj %||% targets$p.value,
+      p.unadjusted = targets$p.value, conf.low = targets$conf.low, conf.high = targets$conf.high,
+      alternative = "greater"), paste0("H0: ", tolower(targets$metric), " <= ", format_stat(targets$target), "."))
+    rec <- paste0("Target ", paste(tolower(targets$metric), collapse = " and "), ": one-sided exact binomial test",
+                  if (two) "s, Holm-adjusted")
+    effect <- .bt(name = targets$metric, estimate = targets$estimate, magnitude = NA_character_,
+                  conf.low = targets$conf.low, conf.high = targets$conf.high)
+    sub <- paste0(targets$metric, " ", round(100 * targets$estimate, 1), "% vs target ", round(100 * targets$target, 1),
+                  "%, ", if (two) "Holm-adjusted ", vapply(first$p.value, pstr, ""), collapse = "\n")
+  }
 
   plt <- if (plot) {
     pd <- diagnostic_table[1:5, ]; pd$metric <- factor(pd$metric, rev(pd$metric))
@@ -139,8 +173,7 @@ testdiagnostic <- function(data, test, reference, alpha = 0.05, plot = TRUE, na.
                          show.legend = FALSE) +
       ggplot2::scale_colour_manual(values = c(`TRUE` = TFCOL[["a1"]], `FALSE` = TFCOL[["ink"]]), guide = "none") +
       ggplot2::scale_x_continuous(limits = c(0, 1), labels = function(x) paste0(100 * x, "%")) +
-      ggplot2::labs(subtitle = paste0("Accuracy ", round(100 * accuracy, 1), "% vs no-information rate ",
-                                      round(100 * nir, 1), "%, ", pstr(acc_test$p.value)),
+      ggplot2::labs(subtitle = sub,
                     caption = paste0(100 * (1 - alpha), "% CIs. TP ", tp, ", FP ", fp, ", FN ", fn, ", TN ", tn, "."),
                     x = NULL, y = NULL) +
       tftheme() + ggplot2::theme(panel.grid.major.y = ggplot2::element_blank())
@@ -162,19 +195,32 @@ testdiagnostic <- function(data, test, reference, alpha = 0.05, plot = TRUE, na.
     data = df,
     descriptives = descriptives_categorical(df, c(test_nm, reference_nm)),
     assumptions = assumption_checks(check_independence_note("Test and reference results are assumed to be measured independently.")),
-    recommended = list(test = "Diagnostic accuracy (2x2 table): exact binomial test of the number correct vs the no-information rate, one-sided",
-                       rationale = "Test result evaluated against a binary gold-standard reference."),
-    primary_test = add_null_hypothesis(primary, h0),
+    recommended = list(test = rec, rationale = if (primary == "targets")
+      "Prespecified minimum sensitivity and/or specificity tested against a binary gold-standard reference." else
+      "Test result evaluated against a binary gold-standard reference."),
+    primary_test = first,
     alternative_tests = c(list(diagnostic_table = diagnostic_table, confusion_matrix = tab),
-                          if (!is.null(targets)) list(targets = targets)),
+                          if (!is.null(targets)) list(targets = targets), if (primary == "targets") list(accuracy = acc)),
     effect_size = effect,
     plot = plt,
     call = match.call(),
     subclass = "diagnostic"
   )
-  out$interpretation <- paste0(make_report(out, alpha), if (!is.null(targets)) paste0(" Target tests (one-sided exact binomial): ",
-    paste0(tolower(targets$metric), " ", round(100 * targets$estimate, 1), "% (", targets$successes, "/", targets$trials,
-           ") vs target ", round(100 * targets$target, 1), "%, ", pstr(targets$p.value), collapse = "; "), "."))
+  tt <- if (!is.null(targets)) paste0(tolower(targets$metric), " ", round(100 * targets$estimate, 1), "% (",
+                                      targets$successes, "/", targets$trials, ") vs target ",
+                                      round(100 * targets$target, 1), "%, ", vapply(targets$p.value, pstr, ""),
+                                      if (nrow(targets) == 2) paste0(" (Holm-adjusted ", vapply(targets$p.adj, pstr, ""),
+                                                                     ")"), collapse = "; ")
+  out$interpretation <- if (primary == "targets") paste0(
+    "The diagnostic test accuracy workflow for ", test_nm, " tested the prespecified target", if (nrow(targets) == 2) "s",
+    " with ", if (nrow(targets) == 2) "one-sided exact binomial tests and a Holm adjustment" else
+      "a one-sided exact binomial test", ": ", tt, ". ",
+    paste0(c(targets$metric[1], tolower(targets$metric[-1])), ifelse(first$p.value < alpha, " exceeded",
+                                                                       " was not shown to exceed"), " its target",
+           collapse = "; "), " at alpha = ", format(alpha), ". Accuracy ", round(100 * accuracy, 1),
+    "% vs no-information rate ", round(100 * nir, 1), "%, ", pstr(acc_test$p.value), ". ",
+    paste(first$null_hypothesis, collapse = " ")) else
+    paste0(make_report(out, alpha), if (!is.null(targets)) paste0(" Target tests (one-sided exact binomial): ", tt, "."))
   out
 }
 

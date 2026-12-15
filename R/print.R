@@ -38,7 +38,7 @@ print.testflow <- function(x, ...) {
     tf_blank()
 
     tf_section("Result")
-    h0 <- if (identical(x$workflow, "factorial")) x$primary_test$null_hypothesis else primary_h0(x)
+    h0 <- if (identical(x$workflow, "factorial") || multitargets(x)) x$primary_test$null_hypothesis else primary_h0(x)
     for (h in h0[!is.na(h0)]) tf_line(h)
     tf_line(format_primary_result(x))
     tf_blank()
@@ -125,6 +125,8 @@ format_primary_result <- function(x) {
   if (identical(x$workflow, "factorial") && "term" %in% names(test)) {
     return(paste(factorial_terms_text(x), collapse = "; "))
   }
+  if (multitargets(x)) return(paste0(test$metric, ": ", test$statistic.label, " = ", test$statistic, "/", test$trials,
+                                     ", Holm-adjusted ", vapply(test$p.value, pstr, ""), collapse = "; "))
   stat <- primary_statistic(x)
   ci <- primary_ci(x)
   ci_text <- if (any(is.na(ci))) "" else paste0(", ", primary_ci_level_text(x), " CI [", format_stat(ci[1]), ", ", format_stat(ci[2]), "]")
@@ -170,7 +172,8 @@ summary.testflow <- function(object, ...) {
     alternative_tests = object$alternative_tests,
     posthoc = object$posthoc,
     effect_size = object$effect_size,
-    decision = significance_decision(primary_p(object)),
+    decision = if (multitargets(object)) paste0(object$primary_test$metric, ": ", vapply(object$primary_test$p.value,
+      significance_decision, ""), collapse = " ") else significance_decision(primary_p(object)),
     report = report(object)
   )
   class(out) <- "summary.testflow"
@@ -213,7 +216,8 @@ print.summary.testflow <- function(x, ...) {
     tg <- x$alternative_tests$targets
     if (is.data.frame(tg)) for (i in seq_len(nrow(tg))) print_summary_field(
       paste("Target", tolower(tg$metric[i])), paste0(format_stat(tg$estimate[i]), " vs ", format_stat(tg$target[i]),
-                                                    " (", tg$successes[i], "/", tg$trials[i], "), ", pstr(tg$p.value[i])))
+                                                    " (", tg$successes[i], "/", tg$trials[i], "), ", pstr(tg$p.value[i]),
+                                                    if (nrow(tg) == 2) paste0(", Holm-adjusted ", pstr(tg$p.adj[i]))))
 
     if (!is.null(meta$table_data) && nrow(meta$table_data) > 0) {
       tf_blank()
@@ -330,3 +334,6 @@ tf_label <- function(label) {
 tf_value <- function(value) {
   cli::col_green(as.character(value))
 }
+
+# Diagnostic workflow with both target tests as the primary result (one row per target).
+multitargets <- function(x) identical(x$workflow, "diagnostic") && NROW(x$primary_test) > 1

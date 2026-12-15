@@ -13,7 +13,8 @@ testdiagnostic(
   na.rm = TRUE,
   ci = c("exact", "wilson"),
   se0 = NULL,
-  sp0 = NULL
+  sp0 = NULL,
+  primary = c("accuracy", "targets")
 )
 }
 \arguments{
@@ -40,8 +41,16 @@ in (0, 1)). Each gives a one-sided exact binomial test of
 \eqn{H_0: Se \le se_0} (or \eqn{Sp \le sp_0}) against the target being
 exceeded, stored in \verb{$alternative_tests$targets} and shown by \code{print()}
 (a "Target tests" block), \code{summary()} (one line per target) and
-\code{report()} (a closing sentence). The primary result stays the accuracy
-test. Default \code{NULL} (no target test).}
+\code{report()} (a closing sentence). With both targets the table adds Holm
+adjusted p-values (\code{p.adj}). Default \code{NULL} (no target test).}
+
+\item{primary}{\code{"accuracy"} (default) keeps the accuracy test as the
+primary result; \code{"targets"} (needs \code{se0} and/or \code{sp0}) makes the target
+test(s) the primary result: one row per target in \verb{$primary_test}, with
+the Holm-adjusted p-value in \code{p.value} (and the raw one in
+\code{p.unadjusted}) when both targets are given, sensitivity and/or
+specificity with their CIs as the effect size, and the accuracy test
+moved to \verb{$alternative_tests$accuracy}.}
 }
 \value{
 A \code{testflow} object with class \code{testflow_diagnostic}. The object
@@ -83,7 +92,11 @@ or the non-cases (for specificity) only:
 \eqn{P(X \ge TP \mid X \sim Bin(TP + FN, se_0))} and
 \eqn{P(X \ge TN \mid X \sim Bin(TN + FP, sp_0))}. They answer the usual
 design question of a diagnostic study, whether the test reaches the
-minimum acceptable sensitivity or specificity.
+minimum acceptable sensitivity or specificity. When both are tested, the
+Holm step-down adjustment over the two one-sided p-values keeps the
+familywise error rate at \eqn{\alpha}: the smaller p is multiplied by 2,
+the larger is kept, each capped at 1 and at the adjusted value before it
+(\code{stats::p.adjust(method = "holm")}).
 }
 \references{
 Simel DL, Samsa GP, Matchar DB. Likelihood ratios with confidence:
