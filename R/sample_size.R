@@ -10,7 +10,9 @@
 #' @param objective Planning objective: `superiority`, `noninferiority`,
 #'   `equivalence`, or `precision` depending on endpoint.
 #' @param ... Endpoint-specific arguments passed to the selected helper.
-#' @return A `sample_size` object.
+#' @return A `sample_size` object. Every `samplesize*()` object fills both
+#'   `n_per_group` (per arm; for one-group designs such as one sample, pairs
+#'   or crossover subjects, the single group size) and `n_total`.
 #' @references
 #' Julious SA. *Sample Sizes for Clinical Trials*. Chapman & Hall/CRC; 2010.
 #' @export
@@ -31,12 +33,17 @@ samplesize <- function(endpoint = c("continuous", "binary", "survival", "ordinal
 #'
 #' @param design `parallel`, `paired`, or `repeated`.
 #' @param objective `superiority`, `noninferiority`, or `equivalence`.
-#' @param delta Effect size for superiority or equivalence margin.
+#' @param delta Superiority effect (mean difference to detect). For
+#'   non-inferiority and equivalence, `delta` may give the expected
+#'   difference (same as `expected_difference`); the margin goes in `margin`.
+#'   Passing the margin as `delta` without `margin` still works but is
+#'   deprecated (warning).
 #' @param sd Common between-subject standard deviation.
 #' @param sd_diff Standard deviation of paired differences. If omitted for
 #'   paired designs, `sd` is used.
 #' @param expected_difference Planned treatment difference.
-#' @param margin Non-inferiority or equivalence margin.
+#' @param margin Non-inferiority or equivalence margin (positive). Required
+#'   for `objective = "noninferiority"` and `"equivalence"`.
 #' @param alpha Type I error rate.
 #' @param power Target power.
 #' @param allocation Allocation ratio `n_B / n_A` for parallel designs.
@@ -66,10 +73,18 @@ samplesize <- function(endpoint = c("continuous", "binary", "survival", "ordinal
 #' Parallel equivalence, with \eqn{d_{EQ} = \delta - |\Delta|}:
 #' \deqn{n_{per\ group} \approx \frac{2\sigma^2(z_{1-\beta}+z_{1-\alpha})^2}{d_{EQ}^2}}
 #'
-#' Paired designs use the same forms with the standard deviation of the
-#' paired differences (`sd_diff`) in place of \eqn{\sigma}. Repeated designs
-#' (`n_time > 2`) plan on an effective standard deviation derived from a
-#' compound-symmetry working correlation.
+#' Paired designs are one-sample problems on the differences: the same forms
+#' with the factor \eqn{2\sigma^2} replaced by \eqn{\sigma_d^2}, the variance
+#' of the paired differences (`sd_diff`). For paired equivalence this is the
+#' one-sample TOST size, as `PowerTOST::sampleN.TOST(design = "paired")`
+#' with `CV = sd_diff / sqrt(2)` on the additive scale.
+#'
+#' Repeated designs (`n_time > 2`) plan a one-sample shift `delta` in each
+#' subject's mean over the `n_time` visits, tested against 0. The planning SD
+#' is the SD of that subject mean under compound symmetry,
+#' \eqn{\sigma\sqrt{(1 + (k-1)\rho)/k}}, reported as the "effective SD of the
+#' subject mean". This is not a plan for a time effect or a time by group
+#' interaction.
 #' @references
 #' Julious SA. *Sample Sizes for Clinical Trials*. Chapman & Hall/CRC; 2010.
 #' @export
@@ -93,6 +108,19 @@ samplesizecontinuous <- function(
   design <- match.arg(design)
   objective <- match.arg(objective)
   method <- match.arg(method)
+  if (objective != "superiority") {
+    if (is.null(margin)) {
+      if (is.null(delta)) stop("`margin` is required for ", objective, " planning.", call. = FALSE)
+      warning("Reading the ", objective, " margin from `delta` is deprecated; pass it as `margin` ",
+              "(`delta` is the superiority effect or the expected difference).", call. = FALSE)
+      margin <- delta; delta <- NULL
+    }
+    if (!is.null(delta)) {
+      if (!missing(expected_difference) && !isTRUE(all.equal(delta, expected_difference)))
+        stop("`delta` and `expected_difference` both give the expected difference and disagree.", call. = FALSE)
+      expected_difference <- delta
+    }
+  }
   if (baseline_cor != 0) {
     if (design != "parallel") stop("`baseline_cor` applies to parallel designs only.", call. = FALSE)
     if (abs(baseline_cor) >= 1) stop("`baseline_cor` must be in (-1, 1).", call. = FALSE)
@@ -133,6 +161,8 @@ samplesizecontinuous <- function(
     "paired"
   }
   planning_label <- if (repeated_design) "subjects" else "pairs"
+  sd_lab <- if (repeated_design) ", effective SD of the subject mean = " else ", sd_diff = "
+  sd_note <- if (repeated_design) "Effective SD of the subject mean = " else "SD of the paired differences = "
 
   if (paired_design) {
     scale_sd <- sd_diff %||% sd
@@ -161,12 +191,12 @@ samplesizecontinuous <- function(
           } else {
             "Paired observations are assumed."
           },
-          paste0("Effective SD = ", format_sample_value(scale_sd), "."),
+          paste0(sd_note, format_sample_value(scale_sd), "."),
           if (repeated_design) paste0("Within-subject correlation = ", format_sample_value(correlation), ".") else NULL
         ),
         report = paste0(
           if (repeated_design) "Repeated-measures continuous superiority sample size was calculated with delta = " else "Paired continuous superiority sample size was calculated with delta = ",
-          format_sample_value(delta), ", sd_diff = ", format_sample_value(scale_sd),
+          format_sample_value(delta), sd_lab, format_sample_value(scale_sd),
           ", alpha = ", format_sample_value(alpha), ", power = ", format_sample_value(power),
           "; required ", planning_label, " = ", format_sample_count(n_adj), "."
         ),
@@ -183,8 +213,8 @@ samplesizecontinuous <- function(
     }
 
     if (objective == "noninferiority") {
-      sample_size_validate_positive(delta, "margin")
-      d_ni <- expected_difference + delta
+      sample_size_validate_positive(margin, "margin")
+      d_ni <- expected_difference + margin
       if (d_ni <= 0) {
         stop("The non-inferiority distance must be positive: expected_difference + margin > 0.", call. = FALSE)
       }
@@ -206,32 +236,33 @@ samplesizecontinuous <- function(
           } else {
             "Paired observations are assumed."
           },
-          paste0("Effective SD = ", format_sample_value(scale_sd), "."),
+          paste0(sd_note, format_sample_value(scale_sd), "."),
           if (repeated_design) paste0("Within-subject correlation = ", format_sample_value(correlation), ".") else NULL,
           paste0("Distance to the non-inferiority boundary = ", format_sample_value(d_ni), ".")
         ),
         report = paste0(
           if (repeated_design) "Repeated-measures continuous non-inferiority sample size was calculated with expected_difference = " else "Paired continuous non-inferiority sample size was calculated with expected_difference = ",
-          format_sample_value(expected_difference), ", margin = ", format_sample_value(delta),
-          ", sd_diff = ", format_sample_value(scale_sd), "; required ", planning_label, " = ", format_sample_count(n_adj), "."
+          format_sample_value(expected_difference), ", margin = ", format_sample_value(margin),
+          sd_lab, format_sample_value(scale_sd), "; required ", planning_label, " = ", format_sample_count(n_adj), "."
         ),
         plot_data = sample_size_plot_frame(paste0("Required ", planning_label), n_raw, n_adj)
       ))
     }
 
     if (objective == "equivalence") {
-      sample_size_validate_positive(delta, "margin")
-      d_eq <- delta - abs(expected_difference)
+      sample_size_validate_positive(margin, "margin")
+      d_eq <- margin - abs(expected_difference)
       if (d_eq <= 0) {
         stop("The equivalence distance must be positive: margin must exceed the absolute expected difference.", call. = FALSE)
       }
       if (isTRUE(all.equal(expected_difference, 0))) {
         z_power_eq <- stats::qnorm(1 - (1 - power) / 2)
-        n_raw <- 2 * scale_sd^2 * (z_power_eq + z_alpha_one)^2 / delta^2
+        # One-sample TOST on the differences: no factor 2 (that belongs to two independent arms).
+        n_raw <- scale_sd^2 * (z_power_eq + z_alpha_one)^2 / margin^2
       } else {
         n_raw <- ((z_power + z_alpha_one)^2 * scale_sd^2) / d_eq^2
       }
-      if (use_t) n_raw <- sample_size_continuous_t(n_raw, "equivalence", expected_difference, scale_sd, alpha, power, paired = TRUE, margin = delta)
+      if (use_t) n_raw <- sample_size_continuous_t(n_raw, "equivalence", expected_difference, scale_sd, alpha, power, paired = TRUE, margin = margin)
       n_main <- sample_size_round(n_raw)
       n_adj <- sample_size_apply_dropout(n_main, dropout)
       return(sample_size_result(
@@ -248,14 +279,14 @@ samplesizecontinuous <- function(
           } else {
             "Paired observations are assumed."
           },
-          paste0("Effective SD = ", format_sample_value(scale_sd), "."),
+          paste0(sd_note, format_sample_value(scale_sd), "."),
           if (repeated_design) paste0("Within-subject correlation = ", format_sample_value(correlation), ".") else NULL,
           paste0("Distance to the nearest equivalence boundary = ", format_sample_value(d_eq), ".")
         ),
         report = paste0(
           if (repeated_design) "Repeated-measures continuous equivalence sample size was calculated with expected_difference = " else "Paired continuous equivalence sample size was calculated with expected_difference = ",
-          format_sample_value(expected_difference), ", margin = ", format_sample_value(delta),
-          ", sd_diff = ", format_sample_value(scale_sd), "; required ", planning_label, " = ", format_sample_count(n_adj), "."
+          format_sample_value(expected_difference), ", margin = ", format_sample_value(margin),
+          sd_lab, format_sample_value(scale_sd), "; required ", planning_label, " = ", format_sample_count(n_adj), "."
         ),
         plot_data = sample_size_plot_frame(paste0("Required ", planning_label), n_raw, n_adj)
       ))
@@ -298,8 +329,8 @@ samplesizecontinuous <- function(
   }
 
   if (objective == "noninferiority") {
-    sample_size_validate_positive(delta, "margin")
-    d_ni <- expected_difference + delta
+    sample_size_validate_positive(margin, "margin")
+    d_ni <- expected_difference + margin
     if (d_ni <= 0) {
       stop("The non-inferiority distance must be positive: expected_difference + margin > 0.", call. = FALSE)
     }
@@ -324,7 +355,7 @@ samplesizecontinuous <- function(
       ),
       report = paste0(
         "Parallel continuous non-inferiority sample size was calculated with expected_difference = ",
-        format_sample_value(expected_difference), ", margin = ", format_sample_value(delta),
+        format_sample_value(expected_difference), ", margin = ", format_sample_value(margin),
         ", sd = ", format_sample_value(sd), "; required per-group sizes = A ", format_sample_count(n_a_adj),
         ", B ", format_sample_count(n_b_adj), "."
       ),
@@ -333,18 +364,18 @@ samplesizecontinuous <- function(
   }
 
   if (objective == "equivalence") {
-    sample_size_validate_positive(delta, "margin")
-    d_eq <- delta - abs(expected_difference)
+    sample_size_validate_positive(margin, "margin")
+    d_eq <- margin - abs(expected_difference)
     if (d_eq <= 0) {
       stop("The equivalence distance must be positive: margin must exceed the absolute expected difference.", call. = FALSE)
     }
     if (isTRUE(all.equal(expected_difference, 0))) {
       z_power_eq <- stats::qnorm(1 - (1 - power) / 2)
-      n_a_raw <- ((allocation + 1) * sd^2 * (z_power_eq + z_alpha_one)^2) / (allocation * delta^2)
+      n_a_raw <- ((allocation + 1) * sd^2 * (z_power_eq + z_alpha_one)^2) / (allocation * margin^2)
     } else {
       n_a_raw <- ((allocation + 1) * sd^2 * (z_power + z_alpha_one)^2) / (allocation * d_eq^2)
     }
-    if (use_t) n_a_raw <- sample_size_continuous_t(n_a_raw, "equivalence", expected_difference, sd, alpha, power, allocation = allocation, margin = delta)
+    if (use_t) n_a_raw <- sample_size_continuous_t(n_a_raw, "equivalence", expected_difference, sd, alpha, power, allocation = allocation, margin = margin)
     n_b_raw <- allocation * n_a_raw
     n_a <- sample_size_round(n_a_raw)
     n_b <- sample_size_round(n_b_raw)
@@ -364,7 +395,7 @@ samplesizecontinuous <- function(
       ),
       report = paste0(
         "Parallel continuous equivalence sample size was calculated with expected_difference = ",
-        format_sample_value(expected_difference), ", margin = ", format_sample_value(delta),
+        format_sample_value(expected_difference), ", margin = ", format_sample_value(margin),
         ", sd = ", format_sample_value(sd), "; required per-group sizes = A ", format_sample_count(n_a_adj),
         ", B ", format_sample_count(n_b_adj), "."
       ),
@@ -622,7 +653,10 @@ samplesizebinary <- function(
 #' @param power Target power.
 #' @param allocation Allocation ratio `n_B / n_A`.
 #' @param dropout Expected dropout proportion.
-#' @param method `exponential` or `ph_only`.
+#' @param method Events formula for superiority: `"schoenfeld"` (default;
+#'   log-rank under proportional hazards, Schoenfeld 1981) or `"freedman"`
+#'   (Freedman 1982). The old values `"exponential"` (= `"schoenfeld"`) and
+#'   `"ph_only"` (= `"freedman"`) still work with a deprecation warning.
 #' @param accrual_duration Uniform accrual (enrollment) duration. When
 #'   supplied together with `follow_up`, event probabilities account for
 #'   staggered enrollment instead of assuming every subject is followed for
@@ -635,11 +669,11 @@ samplesizebinary <- function(
 #' one-sided designs) standard normal quantiles and \eqn{HR} the planned
 #' hazard ratio:
 #'
-#' Superiority, exponential survival:
+#' Superiority, Schoenfeld (`method = "schoenfeld"`):
 #' \deqn{D_{total} = \frac{4(z_{1-\alpha/2}+z_{1-\beta})^2}{[\log(HR)]^2}}
 #'
-#' Superiority, proportional-hazards-only approximation:
-#' \deqn{D_{total} = \frac{2(HR+1)^2(z_{1-\alpha/2}+z_{1-\beta})^2}{(HR-1)^2}}
+#' Superiority, Freedman (`method = "freedman"`):
+#' \deqn{D_{total} = \frac{(HR+1)^2(z_{1-\alpha/2}+z_{1-\beta})^2}{(HR-1)^2}}
 #'
 #' Non-inferiority, with \eqn{d_{NI} = \log(HR_M) - \log(HR)}:
 #' \deqn{D_{total} \approx \frac{4(z_{1-\alpha}+z_{1-\beta})^2}{d_{NI}^2}}
@@ -652,6 +686,12 @@ samplesizebinary <- function(
 #' using the planned survival probabilities \eqn{S_A(t), S_B(t)} under equal
 #' allocation:
 #' \deqn{N_{total} = \frac{2D_{total}}{(1-S_A(t))+(1-S_B(t))}}
+#' After dropout inflation each arm gets \eqn{\lceil N_{total}/2 \rceil}, so
+#' `n_per_group` has two equal arms and `n_total` is their (even) sum.
+#'
+#' Without `survival_a` only the events can be computed: `n_total`,
+#' `n_per_group` and `n` are `NA`, `required_events` holds the events and a
+#' message says so.
 #'
 #' When `accrual_duration` (\eqn{R}) and `follow_up` are supplied, subjects
 #' are assumed to enroll uniformly over \eqn{[0, R]} and survival is assumed
@@ -663,6 +703,12 @@ samplesizebinary <- function(
 #' as \eqn{R \to 0} (instantaneous accrual).
 #' @references
 #' Julious SA. *Sample Sizes for Clinical Trials*. Chapman & Hall/CRC; 2010.
+#'
+#' Schoenfeld D. The asymptotic properties of nonparametric tests for comparing survival distributions.
+#' *Biometrika*. 1981;68(1):316-319.
+#'
+#' Freedman LS. Tables of the number of patients required in clinical trials using the logrank test.
+#' *Statistics in Medicine*. 1982;1(2):121-129.
 #' @export
 samplesizesurvival <- function(
   design = c("parallel"),
@@ -677,13 +723,18 @@ samplesizesurvival <- function(
   power = 0.90,
   allocation = 1,
   dropout = 0,
-  method = c("exponential", "ph_only"),
+  method = c("schoenfeld", "freedman", "exponential", "ph_only"),
   accrual_duration = NULL,
   follow_up = NULL
 ) {
   design <- match.arg(design)
   objective <- match.arg(objective)
   method <- match.arg(method)
+  if (method %in% c("exponential", "ph_only")) {
+    new <- c(exponential = "schoenfeld", ph_only = "freedman")[[method]]
+    warning("`method = \"", method, "\"` is deprecated; use `method = \"", new, "\"`.", call. = FALSE)
+    method <- new
+  }
   if (!identical(design, "parallel")) {
     stop("Only parallel survival sample size is implemented.", call. = FALSE)
   }
@@ -707,77 +758,26 @@ samplesizesurvival <- function(
     NULL
   }
 
+  fmt_hr <- paste0("hr = ", format_sample_value(hr))
   if (objective == "superiority") {
     if (isTRUE(all.equal(log(hr), 0))) {
       stop("The hazard ratio must differ from 1 for superiority planning.", call. = FALSE)
     }
-    if (method == "exponential") {
-      events_per_arm <- 2 * (z_alpha_two + z_power)^2 / (log(hr)^2)
-    } else {
-      events_per_arm <- ((hr + 1)^2 * (z_alpha_two + z_power)^2) / (2 * (hr - 1)^2)
-    }
-    total_events <- 2 * events_per_arm
-    n_total_raw <- sample_size_events_to_n(total_events, survival_a, survival_b, accrual_duration, follow_up)
-    n_total <- sample_size_round(n_total_raw)
-    n_adj <- sample_size_apply_dropout(n_total, dropout)
-    return(sample_size_result(
-      endpoint = "survival",
-      design = "parallel",
-      objective = objective,
-      method = paste0("survival ", method, " event approximation"),
-      n = n_total_raw,
-      n_adjusted = n_adj,
-      n_total = n_adj,
-      required_events = sample_size_round(total_events),
-      assumptions = sample_size_assumptions(
-        "Two independent groups are assumed.",
-        "Event probabilities are derived from the planned survival probabilities.",
-        accrual_note
-      ),
-      report = paste0(
-        "Survival superiority sample size was calculated with hr = ", format_sample_value(hr),
-        "; required total events = ", format_sample_count(sample_size_round(total_events)),
-        ", estimated total sample size = ", format_sample_count(n_adj), "."
-      ),
-      plot_data = sample_size_plot_frame("Required total sample size", n_total_raw, n_adj)
-    ))
-  }
-
-  if (objective == "noninferiority") {
+    total_events <- if (method == "schoenfeld") 4 * (z_alpha_two + z_power)^2 / log(hr)^2
+      else (hr + 1)^2 * (z_alpha_two + z_power)^2 / (hr - 1)^2
+    lab <- paste0("survival ", if (method == "schoenfeld") "Schoenfeld" else "Freedman", " events formula")
+    note <- NULL
+  } else if (objective == "noninferiority") {
     sample_size_validate_positive(margin_hr, "margin_hr")
     d_ni <- log(margin_hr) - log(hr)
     if (d_ni <= 0) {
       stop("The non-inferiority distance must be positive: log(margin_hr) - log(hr) > 0.", call. = FALSE)
     }
     total_events <- 4 * (z_alpha_one + z_power)^2 / (d_ni^2)
-    n_total_raw <- sample_size_events_to_n(total_events, survival_a, survival_b, accrual_duration, follow_up)
-    n_total <- sample_size_round(n_total_raw)
-    n_adj <- sample_size_apply_dropout(n_total, dropout)
-    return(sample_size_result(
-      endpoint = "survival",
-      design = "parallel",
-      objective = objective,
-      method = "survival non-inferiority event approximation",
-      n = n_total_raw,
-      n_adjusted = n_adj,
-      n_total = n_adj,
-      required_events = sample_size_round(total_events),
-      assumptions = sample_size_assumptions(
-        "Two independent groups are assumed.",
-        paste0("Distance to the non-inferiority boundary = ", format_sample_value(d_ni), "."),
-        accrual_note
-      ),
-      report = paste0(
-        "Survival non-inferiority sample size was calculated with hr = ", format_sample_value(hr),
-        ", margin_hr = ", format_sample_value(margin_hr), "; required total events = ",
-        format_sample_count(sample_size_round(total_events)), ", estimated total sample size = ",
-        format_sample_count(n_adj), "."
-      ),
-      plot_data = sample_size_plot_frame("Required total sample size", n_total_raw, n_adj)
-    ))
-  }
-
-  if (objective == "equivalence") {
+    lab <- "survival non-inferiority event approximation"
+    note <- paste0("Distance to the non-inferiority boundary = ", format_sample_value(d_ni), ".")
+    fmt_hr <- paste0(fmt_hr, ", margin_hr = ", format_sample_value(margin_hr))
+  } else {
     if (is.null(lower) || is.null(upper)) {
       stop("Both `lower` and `upper` bounds are required.", call. = FALSE)
     }
@@ -789,33 +789,43 @@ samplesizesurvival <- function(
       stop("The equivalence distance must be positive: the planned hazard ratio must lie inside the bounds.", call. = FALSE)
     }
     total_events <- 4 * (z_alpha_one + z_power)^2 / (d_eq^2)
-    n_total_raw <- sample_size_events_to_n(total_events, survival_a, survival_b, accrual_duration, follow_up)
-    n_total <- sample_size_round(n_total_raw)
-    n_adj <- sample_size_apply_dropout(n_total, dropout)
+    lab <- "survival equivalence event approximation"
+    note <- paste0("Distance to the nearest equivalence boundary = ", format_sample_value(d_eq), ".")
+  }
+  events <- sample_size_round(total_events)
+  head <- paste0("Survival ", c(superiority = "superiority", noninferiority = "non-inferiority",
+                                equivalence = "equivalence")[[objective]], " sample size was calculated with ", fmt_hr,
+                 "; required total events = ", format_sample_count(events))
+  if (is.null(survival_a)) {
+    # Without event probabilities only the events are known; n_total = events would understate recruitment.
+    message("Only the number of events was computed; give `survival_a` for the sample size.")
     return(sample_size_result(
-      endpoint = "survival",
-      design = "parallel",
-      objective = objective,
-      method = "survival equivalence event approximation",
-      n = n_total_raw,
-      n_adjusted = n_adj,
-      n_total = n_adj,
-      required_events = sample_size_round(total_events),
-      assumptions = sample_size_assumptions(
-        "Two independent groups are assumed.",
-        paste0("Distance to the nearest equivalence boundary = ", format_sample_value(d_eq), "."),
-        accrual_note
-      ),
-      report = paste0(
-        "Survival equivalence sample size was calculated with hr = ", format_sample_value(hr),
-        "; required total events = ", format_sample_count(sample_size_round(total_events)),
-        ", estimated total sample size = ", format_sample_count(n_adj), "."
-      ),
-      plot_data = sample_size_plot_frame("Required total sample size", n_total_raw, n_adj)
+      endpoint = "survival", design = "parallel", objective = objective, method = lab,
+      n = NA_real_, n_adjusted = NA_integer_, n_per_group = c(A = NA_integer_, B = NA_integer_),
+      n_total = NA_integer_, required_events = events,
+      assumptions = sample_size_assumptions("Two independent groups are assumed.", note,
+                                            "No survival probability given: only the number of events is computed."),
+      report = paste0(head, "; the sample size needs the event probability (survival_a)."),
+      plot_data = sample_size_plot_frame("Required events", total_events, events)
     ))
   }
-
-  stop("Unsupported objective for survival sample size.", call. = FALSE)
+  n_total_raw <- sample_size_events_to_n(total_events, survival_a, survival_b, accrual_duration, follow_up)
+  # Equal allocation: round each arm up so that the arms are equal and add up to n_total.
+  n_arm <- sample_size_round(sample_size_apply_dropout(sample_size_round(n_total_raw), dropout) / 2)
+  n_adj <- 2L * n_arm
+  sample_size_result(
+    endpoint = "survival", design = "parallel", objective = objective, method = lab,
+    n = n_total_raw, n_adjusted = n_adj, n_per_group = c(A = n_arm, B = n_arm), n_total = n_adj,
+    required_events = events,
+    assumptions = sample_size_assumptions(
+      "Two independent groups are assumed.",
+      if (is.null(note)) "Event probabilities are derived from the planned survival probabilities." else note,
+      accrual_note
+    ),
+    report = paste0(head, ", estimated total sample size = ", format_sample_count(n_adj), " (", format_sample_count(n_arm),
+                    " per arm)."),
+    plot_data = sample_size_plot_frame("Required total sample size", n_total_raw, n_adj)
+  )
 }
 
 #' Sample size for average bioequivalence
@@ -1227,13 +1237,26 @@ samplesizeadjustdropout <- function(n, dropout = 0) {
 
 #' Adjust an individually randomized sample size for cluster randomization
 #'
-#' @param n_ind Individually randomized sample size (e.g. from
-#'   [samplesizecontinuous()] or [samplesizebinary()]).
-#' @param m Average cluster size.
-#' @param rho Intracluster correlation.
+#' @param n_ind Individually randomized size per arm: a number, or a
+#'   `sample_size` object (e.g. from [samplesizecontinuous()] or
+#'   [samplesizebinary()]) whose `n_per_group` is used, as
+#'   `samplesizesequential(n_fixed = )` does.
+#' @param m Average cluster size. A vector is allowed (sensitivity grid).
+#' @param rho Intracluster correlation. A vector is allowed (sensitivity grid).
 #' @param cv_m Coefficient of variation of cluster sizes, for unequal
 #'   cluster sizes. `NULL` (the default) assumes equal cluster sizes.
-#' @return The cluster-adjusted sample size.
+#' @param arms Number of arms when `n_ind` is a number (default 2); ignored
+#'   for a `sample_size` object, whose groups are the arms.
+#' @return A `sample_size_cluster` object (also a `sample_size`): the design
+#'   effect (`design_effect`), the adjusted size per arm (`n_per_group`, also
+#'   `n_adjusted`) and in total (`n_total`), the clusters per arm
+#'   (`clusters_per_group`, `ceiling(n / m)`) and in total (`clusters_total`),
+#'   and a report sentence. It has `print()`, `summary()`, `report()` and
+#'   `plot()` (the ICC curve of [plotclusteradjust()]) methods. `grid` holds
+#'   one row per combination of `m` and `rho`; with vectors, the main fields
+#'   are those of the largest design effect (the conservative plan).
+#'   Earlier versions returned a bare integer, now
+#'   `x$n_per_group`.
 #' @details
 #' Equal cluster size:
 #' \deqn{DE = 1 + (m-1)\rho, \qquad n_{clustered} = \lceil n_{ind} \cdot DE \rceil}
@@ -1241,21 +1264,67 @@ samplesizeadjustdropout <- function(n, dropout = 0) {
 #' Unequal cluster size (approximate), with coefficient of variation
 #' \eqn{CV_m}:
 #' \deqn{DE \approx 1 + \left((1+CV_m^2)m - 1\right)\rho}
+#'
+#' Clusters per arm are \eqn{\lceil n_{clustered} / m \rceil}.
 #' @references
 #' Donner A, Klar N. *Design and Analysis of Cluster Randomization Trials in
 #' Health Research*. Arnold; 2000.
+#' @examples
+#' p <- samplesizecontinuous(delta = 2, sd = 6.9, power = 0.9)
+#' x <- samplesizeclusteradjust(p, m = 45, rho = 0.17)
+#' x
+#' x$clusters_per_group
 #' @export
-samplesizeclusteradjust <- function(n_ind, m, rho, cv_m = NULL) {
-  sample_size_validate_positive(n_ind, "n_ind")
-  sample_size_validate_positive(m, "m")
-  sample_size_validate_probability(rho, "rho", allow_zero = TRUE)
-  design_effect <- if (is.null(cv_m)) {
-    1 + (m - 1) * rho
+samplesizeclusteradjust <- function(n_ind, m, rho, cv_m = NULL, arms = 2) {
+  base <- n_ind
+  if (inherits(n_ind, "sample_size")) {
+    n_ind <- n_ind$n_per_group
+    if (anyNA(n_ind)) stop("The planning object has no sample size (e.g. survival without `survival_a`).", call. = FALSE)
   } else {
-    sample_size_validate_positive(cv_m, "cv_m")
-    1 + ((1 + cv_m^2) * m - 1) * rho
+    sample_size_validate_positive(n_ind, "n_ind")
+    sample_size_validate_positive(arms, "arms")
+    n_ind <- stats::setNames(rep(n_ind, arms), LETTERS[seq_len(arms)])
   }
-  sample_size_round(n_ind * design_effect)
+  for (v in m) sample_size_validate_positive(v, "m")
+  for (v in rho) sample_size_validate_probability(v, "rho", allow_zero = TRUE)
+  if (!is.null(cv_m)) sample_size_validate_positive(cv_m, "cv_m")
+  de <- function(m, rho) if (is.null(cv_m)) 1 + (m - 1) * rho else 1 + ((1 + cv_m^2) * m - 1) * rho
+  g <- expand.grid(m = m, rho = rho); g$design_effect <- de(g$m, g$rho)
+  g$n <- sample_size_round(max(n_ind) * g$design_effect - 1e-9); g$clusters <- ceiling(g$n / g$m)
+  w <- which.max(g$design_effect); m1 <- g$m[w]; r1 <- g$rho[w]; d1 <- g$design_effect[w]
+  n_adj <- stats::setNames(sample_size_round(n_ind * d1 - 1e-9), names(n_ind)); k <- ceiling(n_adj / m1)
+  arm <- if (length(n_adj) > 1 && length(unique(n_adj)) == 1) paste0(format_sample_count(n_adj[[1]]), " per arm")
+    else paste0(format_sample_count(n_adj), " per group")
+  x <- sample_size_result(
+    endpoint = if (inherits(base, "sample_size")) base$endpoint else "any",
+    design = "cluster randomized", objective = if (inherits(base, "sample_size")) base$objective else "superiority",
+    method = paste0("design effect ", if (is.null(cv_m)) "1 + (m - 1) ICC" else "1 + ((1 + CV^2) m - 1) ICC"),
+    n = n_ind[[1]] * d1, n_adjusted = n_adj, n_per_group = n_adj,
+    assumptions = sample_size_assumptions(
+      paste0("Individually randomized size: ", format_sample_count(n_ind), "."),
+      paste0("Average cluster size m = ", format(m1), ", ICC = ", format(r1),
+             if (!is.null(cv_m)) paste0(", CV of cluster sizes = ", format(cv_m)), "; design effect = ",
+             formatC(d1, format = "f", digits = 2), "."),
+      if (nrow(g) > 1) "Several m or ICC values: the plan uses the largest design effect (see `grid`)."),
+    report = paste0("With clusters of ", format(m1), " (ICC ", format(r1),
+                    if (!is.null(cv_m)) paste0(", CV of cluster sizes ", format(cv_m)), "), the design effect ",
+                    formatC(d1, format = "f", digits = 2), " inflates the individually randomized size to ", arm, ", that is ",
+                    if (length(unique(k)) == 1) paste0(k[1], " clusters per arm") else paste0(format_sample_count(k), " clusters"),
+                    " (", sum(k), " clusters in total)."),
+    plot_data = sample_size_plot_frame(names(n_adj) %||% "n", n_ind, n_adj))
+  x$design_effect <- d1; x$m <- m1; x$rho <- r1; x$cv_m <- cv_m; x$n_ind <- n_ind
+  x$clusters_per_group <- k; x$clusters_total <- sum(k); x$grid <- .as_bt(g)
+  x$power <- if (inherits(base, "sample_size")) base$power
+  class(x) <- c("sample_size_cluster", class(x))
+  x
+}
+
+#' @rdname plotclusteradjust
+#' @param x A `sample_size_cluster` object.
+#' @param ... Unused.
+#' @export
+plot.sample_size_cluster <- function(x, m = x$m, rho = NULL, ...) {
+  plotclusteradjust(x, m = m, rho = rho %||% seq(0, max(0.1, 2 * x$rho), length.out = 21), cv_m = x$cv_m)
 }
 
 #' Plot the cluster-adjusted sample size against the ICC
@@ -1265,26 +1334,35 @@ samplesizeclusteradjust <- function(n_ind, m, rho, cv_m = NULL) {
 #' of a cluster randomized trial.
 #'
 #' @inheritParams samplesizeclusteradjust
+#' @param n_ind Individually randomized size per arm: a number, a
+#'   `sample_size` object, or a `sample_size_cluster` object (its
+#'   individually randomized size, and its `cv_m` when `cv_m` is not given).
 #' @param m Average cluster size(s); one line per value.
 #' @param rho Intracluster correlations on the x axis.
 #' @return A `ggplot` object; its data (`rho`, `m`, `n`, `clusters`) hold the
-#'   adjusted total size and the number of clusters, `ceiling(n / m)`.
+#'   adjusted size per arm and the number of clusters per arm, `ceiling(n / m)`.
 #' @examples
 #' plotclusteradjust(120, m = c(10, 20, 40), rho = seq(0, 0.1, by = 0.01))
+#' plot(samplesizeclusteradjust(120, m = 20, rho = 0.05))
 #' @export
 plotclusteradjust <- function(n_ind, m, rho = seq(0, 0.1, by = 0.01), cv_m = NULL) {
+  if (inherits(n_ind, "sample_size_cluster")) { cv_m <- cv_m %||% n_ind$cv_m; n_ind <- n_ind$n_ind }
+  if (inherits(n_ind, "sample_size")) n_ind <- n_ind$n_per_group
+  n_ind <- max(n_ind)
   d <- expand.grid(rho = rho, m = m)
-  d$n <- mapply(function(r, k) samplesizeclusteradjust(n_ind, k, r, cv_m), d$rho, d$m); d$clusters <- ceiling(d$n / d$m)
+  d$n <- mapply(function(r, k) samplesizeclusteradjust(n_ind, k, r, cv_m)$n_per_group[[1]], d$rho, d$m)
+  d$clusters <- ceiling(d$n / d$m)
   lev <- format(m); d$mf <- factor(format(d$m), lev)
   ggplot2::ggplot(d, ggplot2::aes(x = .data$rho, y = .data$n, colour = .data$mf)) +
     ggplot2::geom_hline(yintercept = n_ind, linetype = "dashed", colour = "grey55") +
     ggplot2::geom_line(linewidth = 0.9) + ggplot2::geom_point(size = 1.4) +
     ggplot2::scale_colour_manual(values = tfpal(length(lev))) +
-    ggplot2::labs(x = "Intracluster correlation", y = "Total sample size", colour = "Cluster size",
+    ggplot2::labs(x = "Intracluster correlation", y = "Sample size per arm", colour = "Cluster size",
                   caption = paste0("Dashed: individually randomized size (", n_ind, "). Design effect ", if (is.null(cv_m))
                                      "1 + (m - 1) ICC." else paste0("1 + ((1 + CV^2) m - 1) ICC, CV = ", cv_m, "."))) +
     tftheme() + ggplot2::theme(legend.position = "top")
 }
+
 
 #' Sample size for confidence-interval precision
 #'
@@ -1325,7 +1403,9 @@ plotclusteradjust <- function(n_ind, m, rho = seq(0, 0.1, by = 0.01), cv_m = NUL
 #'   Recorded but does not alter the `"wald"` closed-form calculation.
 #' @param min_expected_events For `endpoint = "binary"`, `design =
 #'   "one_sample"` only: threshold below which the expected event count or
-#'   expected non-event count triggers a rare-event diagnostic warning.
+#'   expected non-event count triggers a rare-event diagnostic warning. With
+#'   `method = "wald"`, a separate warning about the normal approximation is
+#'   given only when \eqn{np < 10} or \eqn{n(1-p) < 10} (at the adjusted n).
 #' @param max_n For `endpoint = "binary"`, `design = "one_sample"`,
 #'   `method %in% c("wilson", "exact")` only: upper bound for the minimum-n
 #'   search. The search errors informatively if no `n <= max_n` satisfies
@@ -1668,7 +1748,8 @@ sample_size_binary_precision_diagnostics <- function(p, complete_case_n, n_adj, 
       "; rare-event asymptotics may be unreliable regardless of the confidence-interval method."
     ))
   }
-  if (identical(method, "wald")) {
+  # Wald is fine when both expected counts are large (usual rule n p >= 10 and n (1 - p) >= 10).
+  if (identical(method, "wald") && min(expected_events, expected_non_events) < 10) {
     messages <- c(messages, "Wald normal-approximation intervals can be unreliable for small or extreme proportions; consider method = \"wilson\" or method = \"exact\".")
   }
   approximation_warning <- if (length(messages)) paste(messages, collapse = " ") else NULL
@@ -1958,7 +2039,7 @@ ssfamily <- function(x, vary, what = "n", varylabels = NULL) {
   nm <- names(vary); a <- x$inputs; if ("dropout" %in% names(a)) a$dropout <- 0
   # Under proportional hazards the experimental-arm survival moves with the hazard ratio.
   ph <- nm == "hr" && !is.null(a$survival_a)
-  run <- function(v, p) { a[[nm]] <- v; a$power <- p; if (ph) a$survival_b <- a$survival_a^v; do.call(x$fun, a) }
+  run <- function(v, p) { a[[nm]] <- v; a$power <- p; if (ph) a$survival_b <- a$survival_a^v; suppressMessages(do.call(x$fun, a)) }
   tot <- function(r) if (ev) r$required_events else sum(r$plot_data$value[r$plot_data$type == "raw"])
   rs <- lapply(vary[[1]], run, p = x$power); tn <- vapply(rs, tot, 0); xmax <- 1.35 * max(tn)
   val <- as.character(signif(vary[[1]], 3)); ps <- seq(0.1, 0.99, by = 0.01)
@@ -2167,6 +2248,9 @@ sample_size_result <- function(endpoint, design, objective, method, n, n_adjuste
     curve_data = curve_data,
     diagnostics = diagnostics
   )
+  # Every object carries both sizes: one-group designs (one sample, pairs, crossover subjects) have n_per_group = n_total.
+  if (is.null(x$n_total)) x$n_total <- sum(n_per_group %||% n_adjusted)
+  if (is.null(x$n_per_group)) x$n_per_group <- x$n_total
   # Planning inputs of the calling samplesize*() function, kept so plot() can draw a power curve for any design.
   pf <- parent.frame()
   x$alpha <- get0("alpha", pf, mode = "numeric", inherits = FALSE)

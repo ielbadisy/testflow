@@ -110,7 +110,7 @@ test_that("Wilson and Clopper-Pearson intervals in plots match binom", {
 test_that("generic power curves pass through the target and agree with power.t.test and power.prop.test", {
   for (x in list(samplesizecontinuous(design = "parallel", delta = 3, sd = 8, power = 0.9),
                  samplesizebinary(design = "parallel", p1 = 0.3, p2 = 0.15, power = 0.9),
-                 samplesizesurvival(hr = 0.7, power = 0.9))) {
+                 suppressMessages(samplesizesurvival(hr = 0.7, power = 0.9)))) {
     p <- plot(x, type = "curve"); expect_s3_class(p, "ggplot"); expect_null(p$labels$title)
     cd <- p$data
     expect_equal(stats::approx(cd$n, cd$power, sum(x$plot_data$value[x$plot_data$type == "raw"]))$y, 0.9, tolerance = 0.01)

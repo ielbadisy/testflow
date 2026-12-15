@@ -9,8 +9,8 @@ test_that("vary hr recomputes survival_b under proportional hazards, matches sep
   expect_equal(te$layers[[3]]$data$n, vapply(hs, function(h) f(h)$required_events, 0))
   expect_equal(te$labels$x, "Total events")
   expect_error(plot(samplesizebinary(p1 = 0.3, p2 = 0.15), vary = list(p2 = 0.1), what = "events"), "survival")
-  # Without survival_a the size is the number of events, as before.
-  e <- samplesizesurvival(hr = 0.7, power = 0.9); expect_equal(e$n, e$required_events, tolerance = 1)
+  # Without survival_a only the events are computed: no sample size.
+  e <- suppressMessages(samplesizesurvival(hr = 0.7, power = 0.9)); expect_true(is.na(e$n_total))
 })
 
 test_that("vary legend is rounded and takes varylabels", {

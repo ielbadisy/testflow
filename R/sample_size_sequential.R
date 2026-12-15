@@ -113,7 +113,11 @@ samplesizesequential <- function(k = 3, timing = NULL, alpha = 0.05, power = 0.9
   two <- alternative == "two.sided"
   if (two && !is.null(futility)) stop("`futility` needs `alternative = \"one.sided\"`.", call. = FALSE)
   if (binding && is.null(futility)) stop("`binding = TRUE` needs `futility`.", call. = FALSE)
-  if (inherits(n_fixed, "sample_size")) n_fixed <- n_fixed$n_total %||% sum(n_fixed$n_adjusted)
+  if (inherits(n_fixed, "sample_size")) {
+    if (is.na(n_fixed$n_total)) stop("`n_fixed` has no sample size (survival without `survival_a`): give `survival_a`, ",
+                                     "or pass `n_fixed = x$required_events` to inflate the events.", call. = FALSE)
+    n_fixed <- n_fixed$n_total
+  }
   k <- length(t); a1 <- if (two) alpha / 2 else alpha; beta <- 1 - power
   low <- function(b) if (two) -b else rep(-Inf, k)
 
