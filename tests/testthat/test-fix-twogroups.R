@@ -1,3 +1,5 @@
+skip_if_not_installed("WRS2")
+
 h <- subset(WRS2::hangover, time == 1)
 
 test_that("one-sided alternatives give one-sided nulls in testtwogroups", {

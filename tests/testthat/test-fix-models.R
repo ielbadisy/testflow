@@ -1,5 +1,6 @@
 # Fixes from the book (correlation and regression models); references from stats, MASS, nnet and VGAM.
 
+skip_if_not_installed("carData")
 cw <- carData::Cowles
 hs <- MASS::housing[rep(1:72, MASS::housing$Freq), ]
 
