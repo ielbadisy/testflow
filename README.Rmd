@@ -202,8 +202,11 @@ samplesizecontinuous()
 samplesizebinary()
 samplesizesurvival()
 samplesizeordinal()
+samplesizeanova()
+samplesizecochranq()
 samplesizemultinomial()
 samplesizekappa()
+samplesizeauc()
 samplesizeicc()
 samplesizebioequivalence()
 powerbioequivalence()
@@ -219,8 +222,11 @@ Supported planning settings:
 |---|---|---|---|
 | Continuous | parallel, paired, repeated(2+ time points) | superiority, non-inferiority, equivalence | normal-approximation formulas for mean difference and repeated-measures approximations |
 | Binary | parallel, paired, repeated(2 time points) | superiority, non-inferiority, equivalence | risk-difference planning and discordant-pair planning |
-| Survival | parallel | superiority, non-inferiority, equivalence | event-based proportional hazards planning, optional uniform-accrual adjustment |
+| Survival | parallel, equal or unequal allocation | superiority, non-inferiority, equivalence | event-based proportional hazards planning, optional uniform-accrual adjustment |
 | Ordinal | parallel | superiority | Noether approximation |
+| Continuous, k groups | k independent groups | superiority (one-way ANOVA) | noncentral F |
+| Binary, k repeated measures | k repeated measures | equal proportions (Cochran's Q) | noncentral chi-square |
+| Diagnostic AUC | cases and controls | CI half-width or H0: AUC = AUC0 | Hanley-McNeil or binormal variance |
 | Bioequivalence | crossover, parallel | equivalence (TOST) | iterative TOST or normal approximation, log scale |
 | Precision | one-sample, two-sample, log-OR | CI half-width (no power/objective) | continuous and binary CI-width formulas |
 | Group sequential | any (normal test statistic) | superiority (one- or two-sided), optional futility bound | O'Brien-Fleming, Pocock, Lan-DeMets spending; recursive numerical integration |
