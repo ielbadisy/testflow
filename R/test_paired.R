@@ -23,7 +23,9 @@
 #' `$effect_size` always starts with Cohen's dz. When the primary test is the
 #' Wilcoxon signed-rank test, a second row gives the matched-pairs
 #' rank-biserial correlation r_c = (T+ - T-) / (T+ + T-) (ranks of the
-#' non-zero |after - before|), the effect size that matches that test.
+#' non-zero |after - before|), the effect size that matches that test. Its
+#' magnitude uses the 0.1 / 0.3 / 0.5 thresholds for |r_c| (negligible,
+#' small, moderate, large).
 #' @export
 testpaired <- function(formula, data, after = NULL, alternative = c("two.sided", "less", "greater"), alpha = 0.05, plot = TRUE, na.rm = TRUE,
                        group = NULL, method = c("t", "wilcoxon", "auto")) {
@@ -59,7 +61,8 @@ testpaired <- function(formula, data, after = NULL, alternative = c("two.sided",
   primary <- if (recommendation == "Paired t-test") ttest else wilcox
   effect <- cohens_d_paired(df[[before_nm]], df[[after_nm]])
   if (recommendation != "Paired t-test") {
-    effect <- .rbind_rows(list(effect, rank_biserial_paired(df[[before_nm]], df[[after_nm]])))
+    rb <- rank_biserial_paired(df[[before_nm]], df[[after_nm]]); rb$magnitude <- magnitude_w(rb$estimate)
+    effect <- .rbind_rows(list(effect, rb))
   }
   long <- .pivot_longer_simple(df, c(before_nm, after_nm), "time", "value")
   long$time <- factor(long$time, c(before_nm, after_nm))

@@ -37,7 +37,7 @@ test_that("testfactorial's type parameter actually selects Type I/II/III sums of
 
   # eta squared must be computed from the same SS type as the reported test,
   # not always Type I regardless of `type`.
-  eta_a <- function(x) x$effect_size$estimate[x$effect_size$term == "A"]
+  eta_a <- function(x) x$effect_size$estimate[x$effect_size$effect == "A"]
   expect_false(isTRUE(all.equal(eta_a(x1), eta_a(x2))))
 })
 

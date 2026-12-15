@@ -38,7 +38,7 @@ repeated_eta_squared <- function(long, outcome, within, id) {
 
 friedman_effect_size <- function(friedman, n, k) {
   w <- unname(friedman$statistic) / (n * (k - 1))
-  .bt(name = "Kendall's W", estimate = w, magnitude = magnitude_cramers_v(w))
+  .bt(name = "Kendall's W", estimate = w, magnitude = magnitude_w(w))
 }
 
 cochran_q_test <- function(mat) {
@@ -62,7 +62,7 @@ cochran_q_test <- function(mat) {
 
 cochran_q_effect_size <- function(test, n, k) {
   w <- unname(test$statistic) / (n * (k - 1))
-  .bt(name = "Cochran Q Kendall's W", estimate = w, magnitude = magnitude_cramers_v(w))
+  .bt(name = "Cochran Q Kendall's W", estimate = w, magnitude = magnitude_w(w))
 }
 
 # Greenhouse-Geisser and Huynh-Feldt epsilon from the complete wide matrix (one row per subject), using
