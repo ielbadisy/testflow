@@ -74,7 +74,7 @@ test_that("testgroups lets the user pick the post hoc method (Tukey, Games-Howel
   ref <- TukeyHSD(aov(change ~ Treat, d))$Treat
   expect_equal(tk$method, "Tukey HSD")
   expect_equal(tk$table$p.adj, unname(ref[, "p adj"]), tolerance = 1e-10)
-  expect_equal(tk$table$estimate, unname(ref[, "diff"]), tolerance = 1e-10)
+  expect_equal(tk$table$estimate, -unname(ref[, "diff"]), tolerance = 1e-10)
   expect_equal(paste(tk$table$group2, tk$table$group1, sep = "-"), rownames(ref))
   expect_null(testgroups(change ~ Treat, data = d, posthoc = FALSE, plot = FALSE)$posthoc)
   expect_equal(testgroups(change ~ Treat, data = d, posthoc = TRUE, method = "kruskal", plot = FALSE)$posthoc$method,
@@ -93,11 +93,11 @@ test_that("testgroups lets the user pick the post hoc method (Tukey, Games-Howel
 test_that("testdunn matches kwAllPairsDunnTest with ties", {
   skip_if_not_installed("PMCMRplus")
   d <- transform(ToothGrowth, grp = interaction(supp, dose))
-  x <- testdunn(len ~ grp, data = d, p.adjust.method = "none")
+  x <- testdunn(len ~ grp, data = d, p.adjust.method = "none", plot = FALSE)$posthoc$table
   ref <- suppressWarnings(PMCMRplus::kwAllPairsDunnTest(len ~ grp, data = d, p.adjust.method = "none"))
   expect_equal(x$p, ref$p.value[lower.tri(ref$p.value, TRUE)], tolerance = 1e-10)
   expect_equal(nrow(x), choose(6, 2))
-  expect_equal(testdunn(d, len, grp)$p.adj, stats::p.adjust(x$p, "BH"))
+  expect_equal(testdunn(d, len, grp)$posthoc$table$p.adj, stats::p.adjust(x$p, "BH"))
 })
 
 test_that("Kruskal-Wallis effect sizes are labelled eta^2_H and epsilon^2_H", {

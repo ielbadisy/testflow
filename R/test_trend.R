@@ -4,9 +4,11 @@
 #' (Mantel) test for an ordinal outcome, across the ordered levels of an
 #' exposure, with the chi-square for departure from linear trend.
 #'
-#' @param formula `outcome ~ exposure`. The exposure levels are taken in
-#'   factor order (or numeric order).
-#' @param data A data frame.
+#' @param formula `outcome ~ exposure`, or a data frame when using data-first
+#'   style (`testtrend(data, outcome, exposure)`). The exposure levels are
+#'   taken in factor order (or numeric order).
+#' @param data A data frame, or the outcome column when using data-first style.
+#' @param exposure Ordered exposure column. Optional when using formula style.
 #' @param scores Numeric scores for the exposure levels. Default `NULL` uses
 #'   the values of a numeric exposure, otherwise `1, 2, ..., k`.
 #' @param outcome_scores Numeric scores for the outcome levels (ordinal
@@ -15,7 +17,8 @@
 #' @param plot Logical; include a ggplot object.
 #' @param na.rm Logical; remove missing values.
 #' @return A `testflow` object with class `testflow_trend`. `$primary_test`
-#'   holds the trend chi-square (`statistic`, `parameter` = 1, `p.value`) and
+#'   holds the trend chi-square (`statistic`, `parameter` = 1, `p.value`;
+#'   printed as chi-square(1) for both outcome types) and
 #'   `estimate`, the Pearson correlation \eqn{r} between the scores (its sign
 #'   gives the direction). `$alternative_tests$trend_table` lists the trend,
 #'   the departure from linear trend (`k - 2` df) and the overall Pearson
@@ -34,10 +37,15 @@
 #' @examples
 #' d <- data.frame(dose = rep(1:4, each = 40), y = rbinom(160, 1, rep(c(.1, .2, .3, .4), each = 40)))
 #' testtrend(y ~ dose, d, plot = FALSE)
+#' testtrend(d, y, dose, plot = FALSE)
 #' @export
-testtrend <- function(formula, data, scores = NULL, outcome_scores = NULL, alpha = 0.05, plot = TRUE, na.rm = TRUE) {
-  v <- all.vars(formula); y_nm <- v[1]; x_nm <- v[2]
-  df <- drop_missing(data, c(y_nm, x_nm), na.rm = na.rm)
+testtrend <- function(formula, data, exposure = NULL, scores = NULL, outcome_scores = NULL, alpha = 0.05, plot = TRUE,
+                      na.rm = TRUE) {
+  v <- resolve_formula_pair(tf_formula_arg(substitute(formula), parent.frame()),
+                            tf_formula_arg(substitute(data), parent.frame()), substitute(exposure), missing(exposure),
+                            rhs_label = "exposure")
+  y_nm <- v$outcome; x_nm <- v$group
+  df <- drop_missing(resolve_data_first_or_formula(formula, data), c(y_nm, x_nm), na.rm = na.rm)
   lev_scores <- function(z, s) {
     f <- factor(z); lv <- levels(f)
     s <- s %||% if (is.numeric(z)) as.numeric(lv) else seq_along(lv)
@@ -52,7 +60,7 @@ testtrend <- function(formula, data, scores = NULL, outcome_scores = NULL, alpha
   overall <- unname(suppressWarnings(stats::chisq.test(tab, correct = FALSE))$statistic)
   # Pearson X2 and n r^2 share the n denominator; LBL uses n - 1, so rescale the overall statistic to match.
   overall_s <- if (binary) overall else overall * (n - 1) / n
-  method <- if (binary) "Cochran-Armitage test for trend" else "Linear-by-linear association test"
+  method <- if (binary) "Cochran-Armitage test for trend" else "Linear-by-linear association test for trend"
   pt <- stats::pchisq(trend, 1, lower.tail = FALSE)
   dep_df <- (k - 1) * (length(oc$lv) - 1) - 1
   trend_table <- .bt(component = c("Linear trend", "Departure from linear trend", "Overall association"),
@@ -125,8 +133,11 @@ bd_cell <- function(t, psi) {
 #' @param data A data frame.
 #' @param event Outcome level counted as the event. Default `NULL` uses the
 #'   second level.
-#' @param correct Logical; continuity correction of the CMH statistic (as
-#'   `stats::mantelhaen.test()`, default `TRUE`).
+#' @param correct Logical; continuity correction of the CMH statistic.
+#'   Default `FALSE` (uncorrected CMH, the same default as
+#'   `testcategorical()`, so the stratified and the crude analyses use the
+#'   same kind of test); `TRUE` gives the corrected statistic, the default of
+#'   `stats::mantelhaen.test()` and of earlier testflow versions.
 #' @param alpha Significance level.
 #' @param plot Logical; include a ggplot object.
 #' @param na.rm Logical; remove missing values.
@@ -165,7 +176,7 @@ bd_cell <- function(t, psi) {
 #' d <- d[rep(seq_len(nrow(d)), d$Freq), 1:3]
 #' teststratified(Admit ~ Gender | Dept, d, plot = FALSE)
 #' @export
-teststratified <- function(formula, data, event = NULL, correct = TRUE, alpha = 0.05, plot = TRUE, na.rm = TRUE) {
+teststratified <- function(formula, data, event = NULL, correct = FALSE, alpha = 0.05, plot = TRUE, na.rm = TRUE) {
   v <- all.vars(formula); y_nm <- v[1]; x_nm <- v[2]; s_nm <- v[3]
   df <- drop_missing(data, v[1:3], na.rm = na.rm)
   y <- factor(df[[y_nm]]); x <- factor(df[[x_nm]]); s <- factor(df[[s_nm]])

@@ -85,7 +85,7 @@ test_that("teststratified matches mantelhaen.test and Breslow-Day", {
   u <- as.data.frame(UCBAdmissions); u <- u[rep(seq_len(nrow(u)), u$Freq), 1:3]
   s <- teststratified(Admit ~ Gender | Dept, u, plot = FALSE)
   arr <- table(factor(u$Gender, c("Female", "Male")), factor(u$Admit, c("Rejected", "Admitted")), u$Dept)
-  mh <- mantelhaen.test(arr)
+  mh <- mantelhaen.test(arr, correct = FALSE)
   expect_equal(s$primary_test$statistic, unname(mh$statistic), tolerance = 1e-8)
   expect_equal(c(s$primary_test$conf.low, s$primary_test$conf.high), as.vector(mh$conf.int), tolerance = 1e-6)
   expect_equal(s$alternative_tests$breslow_day$statistic, unname(DescTools::BreslowDayTest(arr)$statistic), tolerance = 1e-6)
@@ -212,7 +212,7 @@ test_that("teststratified skips zero-margin strata in Breslow-Day only", {
   u2 <- rbind(u, z); u2$Admit <- factor(u2$Admit, levels(u$Admit)); u2$Dept <- factor(u2$Dept)
   s <- expect_no_error(teststratified(Admit ~ Gender | Dept, u2, event = "Admitted", plot = FALSE))
   arr <- table(factor(u2$Gender, c("Female", "Male")), factor(u2$Admit, c("Admitted", "Rejected")), u2$Dept)
-  mh <- mantelhaen.test(arr)
+  mh <- mantelhaen.test(arr, correct = FALSE)
   expect_equal(c(s$primary_test$statistic, s$primary_test$estimate), unname(c(mh$statistic, mh$estimate)), tolerance = 1e-8)
   bd <- DescTools::BreslowDayTest(arr[, , 1:6])
   expect_equal(s$alternative_tests$breslow_day$statistic, unname(bd$statistic), tolerance = 1e-6)

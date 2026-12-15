@@ -30,11 +30,15 @@
 #'
 #' `$posthoc` is a list with `method`, `result` (a `TukeyHSD` or
 #' `pairwise.htest` object), `p.adjust.method` and `table`, a tidy table with
-#' one row per pair: `group1`, `group2`, `estimate` (group2 minus group1: mean
-#' difference, mean rank difference for Dunn and Conover-Iman, Hodges-Lehmann shift
-#' for DSCF), `statistic`, `conf.low`,
-#' `conf.high`, `p`, `p.adj` and `p.adjust.method` (`NA` where a method does
-#' not give the quantity).
+#' one row per pair: `group1`, `group2`, `estimate` (group1 minus group2, as
+#' in [testtwogroups()]: mean difference for Tukey, Games-Howell and Welch,
+#' mean rank difference for Dunn and Conover-Iman, Hodges-Lehmann shift for
+#' DSCF and Wilcoxon), `statistic` (Welch t, or the rank-sum W of group1 for
+#' Wilcoxon), `conf.low`, `conf.high`, `p` (unadjusted), `p.adj` and
+#' `p.adjust.method` (`NA` where a method does not give the quantity). The
+#' Tukey and Games-Howell intervals are simultaneous; the Welch and Wilcoxon
+#' intervals are per-comparison `1 - alpha` intervals, not adjusted for
+#' multiplicity (only `p.adj` is).
 #'
 #' After a Kruskal-Wallis test, `$effect_size` has two rows:
 #' `eta^2_H = (H - k + 1) / (n - k)` and `epsilon^2_H = H / (n - 1)`.
@@ -47,23 +51,25 @@
 #' Conover-Iman (1979): with the rank variance
 #' \eqn{S^2 = (\sum r^2 - N(N+1)^2/4)/(N-1)} and \eqn{H} the tie-corrected
 #' Kruskal-Wallis statistic,
-#' \deqn{t_{ij} = \frac{\bar R_j - \bar R_i}{\sqrt{S^2 \frac{N-1-H}{N-k}
+#' \deqn{t_{ij} = \frac{\bar R_i - \bar R_j}{\sqrt{S^2 \frac{N-1-H}{N-k}
 #'   \left(\frac{1}{n_i} + \frac{1}{n_j}\right)}},}
 #' referred to a t distribution with \eqn{N-k} df, then adjusted by
 #' `p.adjust.method`. \eqn{S^2} uses the observed ranks, which corrects for
-#' ties. `estimate` is \eqn{\bar R_j - \bar R_i}.
+#' ties. `estimate` is \eqn{\bar R_i - \bar R_j}.
 #'
 #' Dwass-Steel-Critchlow-Fligner (Critchlow and Fligner 1991): each pair is
-#' ranked on its own. With \eqn{U_j} the Mann-Whitney count of group \eqn{j}
-#' over group \eqn{i}, \eqn{s = n_i + n_j} and \eqn{t} the tie sizes in the
+#' ranked on its own. With \eqn{U_i} the Mann-Whitney count of group \eqn{i}
+#' over group \eqn{j}, \eqn{s = n_i + n_j} and \eqn{t} the tie sizes in the
 #' pair,
-#' \deqn{W_{ij} = \sqrt{2}\,\frac{U_j - n_i n_j / 2}{\sqrt{\frac{n_i n_j}{s(s-1)}
+#' \deqn{W_{ij} = \sqrt{2}\,\frac{U_i - n_i n_j / 2}{\sqrt{\frac{n_i n_j}{s(s-1)}
 #'   \left(\frac{s^3 - s}{12} - \sum \frac{t^3 - t}{12}\right)}},}
 #' with p from the studentized range with \eqn{k} means and infinite df
 #' (single step, `p.adj = p`). `estimate` is the Hodges-Lehmann shift, the
-#' median of all differences between group2 and group1 values.
+#' median of all differences between group1 and group2 values.
 #'
-#' The Dunn, Conover-Iman, DSCF and Games-Howell tables match
+#' Sign convention: every `estimate` and signed `statistic` is
+#' group1 minus group2, so a positive value means group1 is higher. Up to
+#' the sign, the Dunn, Conover-Iman, DSCF and Games-Howell tables match
 #' `PMCMRplus::kwAllPairsDunnTest()`, `kwAllPairsConoverTest()`,
 #' `dscfAllPairsTest()` and `gamesHowellTest()`. Games-Howell needs two
 #' values per group (pairs with a singleton group are `NA`); pairwise Welch t

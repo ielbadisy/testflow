@@ -8,10 +8,10 @@ posthoc_groups <- function(data, outcome, group, recommendation, alpha = 0.05, m
   switch(method,
     tukey = {
       res <- stats::TukeyHSD(stats::aov(tf_formula(outcome, group), data = data))
-      # TukeyHSD rows follow lower.tri() order, the same as combn(): "level j - level i".
+      # TukeyHSD rows follow combn() order and give "level j - level i": flip to group1 minus group2.
       tb <- res[[1]]; pp <- ph_pairs(g)
-      ph_out("Tukey HSD", res, "Tukey", ph_table(pp$lv[pp$i], pp$lv[pp$j], tb[, "diff"], NA, tb[, "lwr"],
-                                                  tb[, "upr"], NA, tb[, "p adj"], "Tukey"))
+      ph_out("Tukey HSD", res, "Tukey", ph_table(pp$lv[pp$i], pp$lv[pp$j], -tb[, "diff"], NA, -tb[, "upr"],
+                                                  -tb[, "lwr"], NA, tb[, "p adj"], "Tukey"))
     },
     gameshowell = {
       tb <- games_howell(y, g)
@@ -34,12 +34,32 @@ posthoc_groups <- function(data, outcome, group, recommendation, alpha = 0.05, m
     },
     welch = {
       if (any(table(g) < 2)) stop("Pairwise Welch t tests need at least 2 observations per group.", call. = FALSE)
-      ph_pairwise(stats::pairwise.t.test(y, g, pool.sd = FALSE, p.adjust.method = p.adjust.method),
-                  paste0("Pairwise Welch t-tests", adj))
+      tb <- ph_twosample(y, g, function(a, b) stats::t.test(a, b, conf.level = 1 - alpha), p.adjust.method)
+      ph_out(paste0("Pairwise Welch t-tests", adj), ph_htest(tb, "t tests with non-pooled SD", p.adjust.method),
+             p.adjust.method, tb)
     },
-    wilcoxon = ph_pairwise(stats::pairwise.wilcox.test(y, g, p.adjust.method = p.adjust.method, exact = FALSE),
-                           paste0("Pairwise Wilcoxon rank-sum tests", adj))
+    wilcoxon = {
+      tb <- ph_twosample(y, g, function(a, b)
+        stats::wilcox.test(a, b, exact = FALSE, conf.int = length(unique(c(a, b))) > 1, conf.level = 1 - alpha),
+        p.adjust.method)
+      ph_out(paste0("Pairwise Wilcoxon rank-sum tests", adj),
+             ph_htest(tb, "Wilcoxon rank sum test with continuity correction", p.adjust.method),
+             p.adjust.method, tb)
+    }
   )
+}
+
+# One two-sample test per pair (group1 vs group2): estimate (group1 minus group2), statistic, unadjusted CI and
+# raw p, then p.adj; the p values equal those of stats::pairwise.t.test(pool.sd = FALSE) / pairwise.wilcox.test().
+ph_twosample <- function(y, g, test, p.adjust.method) {
+  pp <- ph_pairs(g); ys <- split(y, factor(g, pp$lv))
+  r <- mapply(function(i, j) {
+    tt <- suppressWarnings(test(ys[[i]], ys[[j]]))
+    est <- if (is.null(tt$estimate)) NA else if (length(tt$estimate) == 2) -diff(tt$estimate) else tt$estimate
+    c(unname(est), unname(tt$statistic), tt$conf.int[1:2] %||% c(NA, NA), tt$p.value)
+  }, pp$i, pp$j)
+  ph_table(pp$lv[pp$i], pp$lv[pp$j], r[1, ], r[2, ], r[3, ], r[4, ], r[5, ],
+           stats::p.adjust(r[5, ], p.adjust.method), p.adjust.method)
 }
 
 ph_out <- function(method, result, padj, table) list(method = method, result = result, p.adjust.method = padj,
@@ -48,12 +68,6 @@ ph_out <- function(method, result, padj, table) list(method = method, result = r
 ph_table <- function(g1, g2, est, stat, lo, hi, p, padj, m) {
   .bt(group1 = unname(g1), group2 = unname(g2), estimate = unname(est), statistic = unname(stat),
       conf.low = unname(lo), conf.high = unname(hi), p = unname(p), p.adj = unname(padj), p.adjust.method = m)
-}
-
-ph_pairwise <- function(pw, method) {
-  pm <- pw$p.value; ix <- which(!is.na(pm), arr.ind = TRUE)
-  ph_out(method, pw, pw$p.adjust.method, ph_table(colnames(pm)[ix[, 2]], rownames(pm)[ix[, 1]], NA, NA, NA, NA,
-                                                  NA, pm[ix], pw$p.adjust.method))
 }
 
 # pairwise.htest wrapper (lower-triangular p matrix) so `result` has the same shape for every method.
@@ -70,25 +84,25 @@ ph_pairs <- function(g) {
   list(lv = lv, i = cb[1, ], j = cb[2, ])
 }
 
-# Games-Howell: Welch t and df per pair, studentized-range p and 95% CI (estimate = mean2 - mean1).
+# Games-Howell: Welch t and df per pair, studentized-range p and 95% CI (estimate = mean1 - mean2).
 games_howell <- function(y, g, level = 0.95) {
   pp <- ph_pairs(g); g <- factor(g, pp$lv)
   m <- tapply(y, g, mean); v <- tapply(y, g, stats::var); n <- tapply(y, g, length); k <- length(pp$lv)
   i <- pp$i; j <- pp$j; w <- v / n
-  est <- m[j] - m[i]; se <- sqrt(w[i] + w[j])
+  est <- m[i] - m[j]; se <- sqrt(w[i] + w[j])
   df <- (w[i] + w[j])^2 / (w[i]^2 / (n[i] - 1) + w[j]^2 / (n[j] - 1))
   t <- est / se; q <- stats::qtukey(level, k, df) / sqrt(2)
   p <- stats::ptukey(abs(t) * sqrt(2), k, df, lower.tail = FALSE)
   ph_table(pp$lv[i], pp$lv[j], est, t, est - q * se, est + q * se, p, p, "Games-Howell")
 }
 
-# Dunn (1964) z on ranks pooled over all groups, with tie correction; estimate = mean rank 2 - mean rank 1.
+# Dunn (1964) z on ranks pooled over all groups, with tie correction; estimate = mean rank 1 - mean rank 2.
 dunn_table <- function(y, g, p.adjust.method = "BH") {
   pp <- ph_pairs(g); g <- factor(g, pp$lv)
   r <- rank(y); N <- length(y); tt <- table(y)
   s2 <- N * (N + 1) / 12 - sum(tt^3 - tt) / (12 * (N - 1))
   rb <- tapply(r, g, mean); n <- tapply(r, g, length); i <- pp$i; j <- pp$j
-  est <- rb[j] - rb[i]; z <- est / sqrt(s2 * (1 / n[i] + 1 / n[j])); p <- 2 * stats::pnorm(-abs(z))
+  est <- rb[i] - rb[j]; z <- est / sqrt(s2 * (1 / n[i] + 1 / n[j])); p <- 2 * stats::pnorm(-abs(z))
   ph_table(pp$lv[i], pp$lv[j], est, z, NA, NA, p, stats::p.adjust(p, p.adjust.method), p.adjust.method)
 }
 
@@ -98,20 +112,20 @@ conover_table <- function(y, g, p.adjust.method = "BH") {
   r <- rank(y); N <- length(y); k <- length(pp$lv)
   rb <- tapply(r, g, mean); n <- tapply(r, g, length); i <- pp$i; j <- pp$j
   s2 <- (sum(r^2) - N * (N + 1)^2 / 4) / (N - 1); h <- (sum(n * rb^2) - N * (N + 1)^2 / 4) / s2
-  est <- rb[j] - rb[i]; t <- est / sqrt(s2 * (N - 1 - h) / (N - k) * (1 / n[i] + 1 / n[j]))
+  est <- rb[i] - rb[j]; t <- est / sqrt(s2 * (N - 1 - h) / (N - k) * (1 / n[i] + 1 / n[j]))
   p <- 2 * stats::pt(-abs(t), N - k)
   ph_table(pp$lv[i], pp$lv[j], est, t, NA, NA, p, stats::p.adjust(p, p.adjust.method), p.adjust.method)
 }
 
 # DSCF: each pair re-ranked, Mann-Whitney U of group2 standardised with the tie-corrected variance, studentized
-# range p with k means and infinite df; estimate = Hodges-Lehmann shift (median of group2 - group1 differences).
+# range p with k means and infinite df; estimate = Hodges-Lehmann shift (median of group1 - group2 differences).
 dscf_table <- function(y, g) {
   pp <- ph_pairs(g); g <- factor(g, pp$lv); k <- length(pp$lv); ys <- split(y, g)
   one <- function(a, b) {
     m <- length(a); n <- length(b); r <- rank(c(a, b)); s <- m + n; tt <- table(r)
-    u <- sum(r[m + seq_len(n)]) - n * (n + 1) / 2
+    u <- sum(r[seq_len(m)]) - m * (m + 1) / 2
     v <- m * n / (s * (s - 1)) * ((s^3 - s) / 12 - sum(tt^3 - tt) / 12)
-    c(stats::median(outer(b, a, "-")), sqrt(2) * (u - m * n / 2) / sqrt(v))
+    c(stats::median(outer(a, b, "-")), sqrt(2) * (u - m * n / 2) / sqrt(v))
   }
   w <- mapply(function(i, j) one(ys[[i]], ys[[j]]), pp$i, pp$j)
   p <- stats::ptukey(abs(w[2, ]), k, Inf, lower.tail = FALSE)
@@ -122,13 +136,13 @@ dscf_table <- function(y, g) {
 friedman_pairs <- function(wide, method = c("nemenyi", "conover"), p.adjust.method = "BH") {
   method <- match.arg(method)
   r <- t(apply(as.matrix(wide), 1, rank)); n <- nrow(r); k <- ncol(r); lv <- colnames(r)
-  cb <- utils::combn(k, 2); i <- cb[1, ]; j <- cb[2, ]; rb <- colMeans(r); est <- rb[j] - rb[i]
+  cb <- utils::combn(k, 2); i <- cb[1, ]; j <- cb[2, ]; rb <- colMeans(r); est <- rb[i] - rb[j]
   if (method == "nemenyi") {
     q <- sqrt(2) * est / sqrt(k * (k + 1) / (6 * n)); p <- stats::ptukey(abs(q), k, Inf, lower.tail = FALSE)
     return(.bt(group1 = lv[i], group2 = lv[j], method = "Nemenyi test", estimate = unname(est),
                statistic = unname(q), p = unname(p), p.adj = unname(p), p.adjust.method = "Nemenyi"))
   }
-  rs <- colSums(r); t <- (rs[j] - rs[i]) / sqrt(2 * (n * sum(r^2) - sum(rs^2)) / ((n - 1) * (k - 1)))
+  rs <- colSums(r); t <- (rs[i] - rs[j]) / sqrt(2 * (n * sum(r^2) - sum(rs^2)) / ((n - 1) * (k - 1)))
   p <- 2 * stats::pt(-abs(t), (n - 1) * (k - 1))
   .bt(group1 = lv[i], group2 = lv[j], method = "Conover test", estimate = unname(est), statistic = unname(t),
       p = unname(p), p.adj = stats::p.adjust(unname(p), p.adjust.method), p.adjust.method = p.adjust.method)
@@ -144,23 +158,45 @@ friedman_pairs <- function(wide, method = c("nemenyi", "conover"), p.adjust.meth
 #' @param data A data frame, or an outcome column when using data-first style.
 #' @param group Grouping column. Optional when using formula style.
 #' @param p.adjust.method Multiplicity adjustment passed to [stats::p.adjust()].
+#' @param alpha Significance level (highlighting in the plot, wording of the report).
+#' @param plot Logical; include a ggplot object (one row per pair, the mean
+#'   rank difference, vermillion when the adjusted p is below `alpha`).
 #' @param na.rm Logical; remove missing values.
-#' @return A table with one row per pair: `group1`, `group2`, `estimate`
-#'   (mean rank of `group2` minus mean rank of `group1`), `statistic` (z),
-#'   `conf.low`, `conf.high` (both `NA`), `p` (two-sided), `p.adj` and
-#'   `p.adjust.method`.
+#' @return A `testflow` object with class `testflow_dunn` (also
+#'   `testflow_groups`), printed, plotted and reported like [testgroups()].
+#'   `$primary_test` is the Kruskal-Wallis test whose pooled ranks the pairs
+#'   use, `$effect_size` its rank eta and epsilon squared, and
+#'   `$posthoc$table` the Dunn table with one row per pair: `group1`,
+#'   `group2`, `estimate` (mean rank of `group1` minus mean rank of
+#'   `group2`), `statistic` (z), `conf.low`, `conf.high` (both `NA`), `p`
+#'   (two-sided), `p.adj` and `p.adjust.method`. Earlier versions
+#'   returned that table alone; use `testdunn(...)$posthoc$table`.
 #' @references
 #' Dunn, O. J. (1964). Multiple comparisons using rank sums.
 #' \emph{Technometrics}, 6(3), 241-252.
 #' @examples
-#' testdunn(len ~ supp, data = transform(ToothGrowth, supp = interaction(supp, dose)))
+#' x <- testdunn(len ~ supp, data = transform(ToothGrowth, supp = interaction(supp, dose)))
+#' x$posthoc$table
 #' @export
-testdunn <- function(formula, data, group = NULL, p.adjust.method = "BH", na.rm = TRUE) {
+testdunn <- function(formula, data, group = NULL, p.adjust.method = "BH", alpha = 0.05, plot = TRUE,
+                     na.rm = TRUE) {
   vars <- resolve_formula_pair(tf_formula_arg(substitute(formula), parent.frame()),
                                tf_formula_arg(substitute(data), parent.frame()),
                                substitute(group), missing(group))
   df <- drop_missing(resolve_data_first_or_formula(formula, data), c(vars$outcome, vars$group), na.rm = na.rm)
-  dunn_table(df[[vars$outcome]], df[[vars$group]], p.adjust.method)
+  out <- testgroups(tf_formula(vars$outcome, vars$group), df, alpha = alpha, posthoc = "dunn", plot = FALSE,
+                    na.rm = na.rm, p.adjust.method = p.adjust.method, method = "kruskal")
+  out$recommended <- list(test = "Kruskal-Wallis test",
+                          rationale = "Dunn's pairwise tests use the pooled ranks of the Kruskal-Wallis test.")
+  tb <- out$posthoc$table; sig <- sum(tb$p.adj < alpha, na.rm = TRUE)
+  out$plot <- if (plot) posthoc_plot(tb, out$posthoc$method,
+                                     plot_subtitle("Kruskal-Wallis test", out$primary_test), alpha,
+                                     "Mean rank difference (group1 - group2)")
+  out$call <- match.call()
+  out$interpretation <- paste0(make_report(out, alpha), " Dunn's test (", p.adjust.method, "-adjusted) found ",
+                               sig, " of ", nrow(tb), " pairs with adjusted p < ", alpha, ".")
+  class(out) <- c("testflow_dunn", class(out))
+  out
 }
 
 paired_posthoc_numeric <- function(wide, method = c("t", "wilcox"), p.adjust.method = "BH") {
@@ -171,9 +207,9 @@ paired_posthoc_numeric <- function(wide, method = c("t", "wilcox"), p.adjust.met
     x <- wide[[pair[1]]]
     y <- wide[[pair[2]]]
     test <- if (method == "t") {
-      stats::t.test(y, x, paired = TRUE)
+      stats::t.test(x, y, paired = TRUE)
     } else {
-      stats::wilcox.test(y, x, paired = TRUE, exact = FALSE)
+      stats::wilcox.test(x, y, paired = TRUE, exact = FALSE)
     }
     .bt(
       group1 = pair[1],

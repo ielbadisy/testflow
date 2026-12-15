@@ -16,12 +16,12 @@ test_that("Conover-Iman and DSCF match PMCMRplus with ties, unequal sizes and NA
       expect_equal(ct$table$p.adj, lt(pc$p.value), tolerance = 1e-8)
       expect_equal(ct$result$p.value, pc$p.value, tolerance = 1e-8)
     }
-    expect_equal(ct$table$statistic, lt(pc$statistic), tolerance = 1e-8)
+    expect_equal(ct$table$statistic, -lt(pc$statistic), tolerance = 1e-8)
     ds <- testgroups(len ~ grp, data = d, posthoc = "dscf", plot = FALSE)$posthoc
     pd <- PMCMRplus::dscfAllPairsTest(y, g)
     expect_equal(ds$table$p.adj, lt(pd$p.value), tolerance = 1e-8)
     expect_equal(abs(ds$table$statistic), abs(lt(pd$statistic)), tolerance = 1e-8)
-    expect_equal(ds$table$estimate[1], median(outer(y[g == levels(g)[2]], y[g == levels(g)[1]], "-")))
+    expect_equal(ds$table$estimate[1], median(outer(y[g == levels(g)[1]], y[g == levels(g)[2]], "-")))
     dn <- testgroups(len ~ grp, data = d, posthoc = "dunn", p.adjust.method = "hochberg", plot = FALSE)$posthoc
     pn <- suppressWarnings(PMCMRplus::kwAllPairsDunnTest(y, g, p.adjust.method = "hochberg"))
     expect_equal(dn$table$p.adj, lt(pn$p.value), tolerance = 1e-8)
@@ -38,11 +38,11 @@ test_that("rank post hoc tests agree with base R where base R has an equivalent"
   h <- unname(kruskal.test(len ~ grp, d)$statistic); r <- rank(d$len); N <- nrow(d); k <- nlevels(d$grp)
   rb <- tapply(r, d$grp, mean); n <- tapply(r, d$grp, length)
   s2 <- var(r) * (N - 1 - h) / (N - k)
-  expect_equal(ct$statistic[1], unname((rb[2] - rb[1]) / sqrt(s2 * (1 / n[1] + 1 / n[2]))), tolerance = 1e-10)
-  expect_equal(ct$estimate, unname(c(outer(rb, rb, "-")[lower.tri(diag(k))])), tolerance = 1e-10)
+  expect_equal(ct$statistic[1], unname((rb[1] - rb[2]) / sqrt(s2 * (1 / n[1] + 1 / n[2]))), tolerance = 1e-10)
+  expect_equal(ct$estimate, -unname(c(outer(rb, rb, "-")[lower.tri(diag(k))])), tolerance = 1e-10)
   tk <- testgroups(len ~ grp, data = d, posthoc = "tukey", plot = FALSE)$posthoc$table
   ref <- TukeyHSD(aov(len ~ grp, d))$grp
-  expect_equal(tk$conf.low, unname(ref[, "lwr"]), tolerance = 1e-10)
+  expect_equal(tk$conf.low, -unname(ref[, "upr"]), tolerance = 1e-10)
 })
 
 test_that("small and singleton groups are handled", {
@@ -77,7 +77,7 @@ test_that("Friedman Nemenyi and Conover match PMCMRplus, with ties and incomplet
     expect_equal(cv$p.adj, lt(pv$p.value), tolerance = 1e-8)
   }
   expect_equal(abs(cv$statistic), abs(lt(pv$statistic)), tolerance = 1e-8)
-  r <- t(apply(m, 1, rank)); expect_equal(cv$estimate[1], mean(r[, 2] - r[, 1]))
+  r <- t(apply(m, 1, rank)); expect_equal(cv$estimate[1], mean(r[, 1] - r[, 2]))
 })
 
 test_that("repeated posthoc options keep the default and accept p.adjust.method", {

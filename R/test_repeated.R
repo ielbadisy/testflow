@@ -7,14 +7,25 @@
 #'   `outcome ~ within * between + Error(id / within)`, is added as
 #'   `$alternative_tests$mixed_anova` (one row per term: between, within, and
 #'   their interaction) and summarized in the report. The primary result stays
-#'   the within-subject test (repeated-measures ANOVA or Friedman).
+#'   the within-subject test (repeated-measures ANOVA or Friedman). The mixed
+#'   ANOVA uses the sequential (Type I) sums of squares of [stats::aov()] on
+#'   the subjects with every measure. The between term is alone in the
+#'   subject stratum and the within term enters before the interaction, so
+#'   the table equals the Type II table of `afex::aov_ez(type = 2)`. With
+#'   unequal group sizes the within main effect differs from Type III
+#'   (`afex`'s default), which averages the group profiles with equal
+#'   weights; the interaction and the between term agree for both types.
 #' @param alpha Significance level.
 #' @param plot Logical; include a ggplot object.
-#' @param na.rm Logical; remove missing values. All tests use the subjects
-#'   with every measure. Descriptives and the plot use every observed value.
-#' @param times Optional labels for the measures on the plot x axis, one per
-#'   measure in order (for example `0:4` months); the axis is then titled
-#'   "Time". Only the plot changes.
+#' @param na.rm Logical; remove missing values. The tests, the assumption
+#'   checks (normality per measure, sphericity) and the plot (subject lines,
+#'   means and CIs) all use the subjects with every measure, and the caption
+#'   states how many they are. Only `$descriptives` use every observed value.
+#' @param times Optional times of the measures, one per measure in order (for
+#'   example `c(0, 2, 3, 5, 8)` months); the plot x axis is then titled
+#'   "Time". Numeric `times` give a numeric axis, the measures placed at
+#'   their times (unequal spacing kept); character `times` only relabel the
+#'   measures. Only the plot changes.
 #' @param xlab,ylab,legendtitle Optional plot labels for the x axis, the y
 #'   axis and the legend of the `between` groups. Left out, the defaults are
 #'   kept; a character value replaces them; `NULL` removes them.
@@ -45,19 +56,24 @@
 #' "Spherical")`. The mixed ANOVA rows carry the same columns for the within
 #' term and the interaction (epsilon from the pooled within-group covariance;
 #' `NA` for the between term).
+#'
+#' After a Friedman test, `$effect_size` is Kendall's W
+#' \eqn{= \chi^2_F / (n(k - 1))}, labelled negligible (< 0.1), small
+#' (0.1 to < 0.3), moderate (0.3 to < 0.5) or large (>= 0.5).
 #' @details
 #' Rank post hoc tests. Each subject's \eqn{k} measures are ranked (ties get
 #' mid-ranks); \eqn{R_j} is the rank sum and \eqn{\bar R_j = R_j / n} the mean
 #' rank of condition \eqn{j} over the \eqn{n} complete subjects. `estimate` is
-#' \eqn{\bar R_j - \bar R_i} (group2 minus group1).
+#' \eqn{\bar R_i - \bar R_j} (group1 minus group2; the `"t"` and `"wilcoxon"`
+#' statistics also take group1 minus group2).
 #'
-#' Nemenyi (1963): \deqn{q_{ij} = \sqrt{2}\,\frac{\bar R_j - \bar R_i}{\sqrt{k(k+1)/(6n)}},}
+#' Nemenyi (1963): \deqn{q_{ij} = \sqrt{2}\,\frac{\bar R_i - \bar R_j}{\sqrt{k(k+1)/(6n)}},}
 #' with p from the studentized range with \eqn{k} means and infinite df
 #' (single step, `p.adj = p`). The variance is the untied one, so with many
 #' within-subject ties the test is conservative.
 #'
 #' Conover (1999): with \eqn{A = \sum r^2} over all ranks,
-#' \deqn{t_{ij} = \frac{R_j - R_i}{\sqrt{2 (n A - \sum_j R_j^2) / ((n-1)(k-1))}},}
+#' \deqn{t_{ij} = \frac{R_i - R_j}{\sqrt{2 (n A - \sum_j R_j^2) / ((n-1)(k-1))}},}
 #' referred to a t distribution with \eqn{(n-1)(k-1)} df, then adjusted by
 #' `p.adjust.method`. \eqn{A} is computed from the observed ranks, which
 #' corrects for ties.
@@ -100,13 +116,16 @@ testrepeated <- function(data, measures, id = NULL, between = NULL, alpha = 0.05
   df <- data
   if (id_nm == ".testflow_id") df[[id_nm]] <- seq_len(nrow(df))
   long <- .pivot_longer_simple(df, measure_nms, "time", "value")
+  long$time <- factor(long$time, measure_nms) # checks and plot follow the order of `measures`
   between_nm <- if (is.null(substitute(between))) NULL else rlang::as_name(rlang::ensym(between))
   if (!is.null(times) && length(times) != length(measure_nms)) stop("`times` needs one label per measure.", call. = FALSE)
   out <- repeated_core(long, "value", "time", id_nm, outcome_label = paste(measure_nms, collapse = ", "), display_by_within = TRUE, alpha = alpha, plot = plot, na.rm = na.rm, call = match.call(), between_nm = between_nm,
                        posthoc = match.arg(posthoc), p.adjust.method = p.adjust.method, method = match.arg(method))
-  if (!is.null(times) && !is.null(out$plot))
-    out$plot <- out$plot + ggplot2::scale_x_discrete(labels = stats::setNames(as.character(times), measure_nms)) +
-      ggplot2::labs(x = "Time")
+  if (!is.null(times) && !is.null(out$plot)) out$plot <- if (is.numeric(times)) {
+    out$plot$data$time <- times[match(as.character(out$plot$data$time), measure_nms)]
+    out$plot + ggplot2::scale_x_continuous(breaks = times) + ggplot2::labs(x = "Time")
+  } else out$plot + ggplot2::scale_x_discrete(labels = stats::setNames(as.character(times), measure_nms)) +
+    ggplot2::labs(x = "Time")
   out$plot <- relabel(out$plot, if (!missing(xlab)) list(x = xlab), if (!missing(ylab)) list(y = ylab),
                       if (!missing(legendtitle)) list(colour = legendtitle, shape = legendtitle))
   out
@@ -128,11 +147,20 @@ relabel <- function(p, ...) {
 #'   `outcome ~ within * between + Error(id / within)`, is added as
 #'   `$alternative_tests$mixed_anova` (one row per term: between, within, and
 #'   their interaction) and summarized in the report. The primary result stays
-#'   the within-subject test (repeated-measures ANOVA or Friedman).
+#'   the within-subject test (repeated-measures ANOVA or Friedman). The mixed
+#'   ANOVA uses the sequential (Type I) sums of squares of [stats::aov()] on
+#'   the subjects with every measure. The between term is alone in the
+#'   subject stratum and the within term enters before the interaction, so
+#'   the table equals the Type II table of `afex::aov_ez(type = 2)`. With
+#'   unequal group sizes the within main effect differs from Type III
+#'   (`afex`'s default), which averages the group profiles with equal
+#'   weights; the interaction and the between term agree for both types.
 #' @param alpha Significance level.
 #' @param plot Logical; include a ggplot object.
-#' @param na.rm Logical; remove missing values. All tests use the subjects
-#'   with every measure. Descriptives and the plot use every observed value.
+#' @param na.rm Logical; remove missing values. The tests, the assumption
+#'   checks (normality per measure, sphericity) and the plot (subject lines,
+#'   means and CIs) all use the subjects with every measure, and the caption
+#'   states how many they are. Only `$descriptives` use every observed value.
 #' @param xlab,ylab,legendtitle Optional plot labels for the x axis, the y
 #'   axis and the legend of the `between` groups. Left out, the defaults are
 #'   kept; a character value replaces them; `NULL` removes them.
@@ -189,11 +217,6 @@ repeated_core <- function(data, outcome_nm, within_nm, id_nm, outcome_label = NU
   # id:within error stratum; a numeric/integer id (e.g. the auto-generated
   # subject index) silently produces the wrong stratum and wrong error df.
   df[[id_nm]] <- as.factor(df[[id_nm]])
-  normality <- check_normality(df, outcome_nm, within_nm, alpha)
-  if (isTRUE(display_by_within)) {
-    normality$name <- sub(paste0("^Normality: ", outcome_nm, " \\((.*)\\)$"), "Normality: \\1", normality$name)
-    normality$variable <- normality$group
-  }
   wide <- stats::reshape(
     as.data.frame(df[, c(id_nm, within_nm, outcome_nm), drop = FALSE]),
     idvar = id_nm, timevar = within_nm, direction = "wide"
@@ -209,6 +232,11 @@ repeated_core <- function(data, outcome_nm, within_nm, id_nm, outcome_label = NU
   complete <- wide[cc, measure_nms, drop = FALSE]
   dfc <- droplevels(df[df[[id_nm]] %in% wide[[id_nm]][cc], , drop = FALSE]) # every test uses the same subjects
   dropped <- if (all(cc)) "" else paste0(sum(cc), " of ", length(cc), " subjects with every measure")
+  normality <- check_normality(dfc, outcome_nm, within_nm, alpha)
+  if (isTRUE(display_by_within)) {
+    normality$name <- sub(paste0("^Normality: ", outcome_nm, " \\((.*)\\)$"), "Normality: \\1", normality$name)
+    normality$variable <- normality$group
+  }
   sphericity <- check_sphericity(as.matrix(complete), alpha)
   friedman <- stats::friedman.test(as.matrix(complete))
   eps <- sphericity_eps(as.matrix(complete))
@@ -248,9 +276,9 @@ repeated_core <- function(data, outcome_nm, within_nm, id_nm, outcome_label = NU
       termp("Mixed ANOVA", list(term = m$term, p.value = ifelse(is.na(m$p.gg), m$p.value, m$p.gg)))
     }
     lab <- if (display_by_within) c("Measurement", "Value") else c(within_nm, outcome_nm)
-    profile_plot(df, outcome_nm, within_nm, between_nm, id_nm, subtitle = sub, xlab = lab[1], ylab = lab[2],
+    profile_plot(dfc, outcome_nm, within_nm, between_nm, id_nm, subtitle = sub, xlab = lab[1], ylab = lab[2],
                  caption = paste0("Faint lines: subjects; bold: mean and 95% CI.",
-                                  if (!is.null(between_nm) && ncol(complete) > 2) " Greenhouse-Geisser p values.", if (nzchar(dropped)) paste0("\nTests: ", dropped, ".")))
+                                  if (!is.null(between_nm) && ncol(complete) > 2) " Greenhouse-Geisser p values.", if (nzchar(dropped)) paste0("\nPlot and tests: ", dropped, ".")))
   } else NULL
   out <- new_testflow("repeated", "repeated numeric measurements", outcome_label, within_nm, id_nm, df, descriptives_numeric(df, outcome_nm, within_nm), assumption_checks(check_independence_note("Repeated measurements from the same subjects are assumed by design."), normality, sphericity), list(test = recommendation, rationale = if (method == "auto") recommend_rationale(recommendation, normality, alpha = alpha) else fixed_rationale(method)), primary, alt, posthoc = posthoc_tests, effect_size = effect, plot = plt, call = call, subclass = "repeated")
   out$interpretation <- paste0(make_report(out, alpha), if (nzchar(dropped)) paste0(" The tests use the ", dropped, "."))
