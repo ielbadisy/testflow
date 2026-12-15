@@ -30,7 +30,10 @@
 #'   for example `units = "kg"` gives "Mean difference (F - M), kg".
 #' @return A `testflow` object with class `testflow_equivalence`. The
 #' primary result is the binding one-sided test (larger p-value), with the
-#' difference CI. `$alternative_tests$one_sided` holds both one-sided tests.
+#' difference CI. Its `method` is "TOST, Welch t (difference in means)" (or
+#' Student t, or Wald z for proportions) for equivalence, and "One-sided
+#' Welch t (non-inferiority)" (or Student t, Wald z) when one bound is
+#' infinite, since only one one-sided test is then run. `$alternative_tests$one_sided` holds both one-sided tests.
 #' @details
 #' With estimated difference \eqn{\hat\Delta} and standard error \eqn{SE},
 #' the two one-sided tests are
@@ -96,7 +99,7 @@ testequivalence <- function(formula, data, lower, upper, type = c("auto", "means
     upper_q <- function(p) stats::qt(p, dfree)
     p_lower_fn <- function(s) stats::pt(s, dfree, lower.tail = FALSE)
     p_upper_fn <- function(s) stats::pt(s, dfree)
-    method <- paste0("TOST, ", if (var.equal) "Student" else "Welch", " t (difference in means)")
+    method <- paste0(if (var.equal) "Student" else "Welch", " t")
     est_name <- "Mean difference"
   } else {
     if (is.null(success)) {
@@ -112,7 +115,7 @@ testequivalence <- function(formula, data, lower, upper, type = c("auto", "means
     upper_q <- function(p) stats::qnorm(p)
     p_lower_fn <- function(s) stats::pnorm(s, lower.tail = FALSE)
     p_upper_fn <- function(s) stats::pnorm(s)
-    method <- "TOST, Wald z (difference in proportions)"
+    method <- "Wald z"
     est_name <- "Risk difference"
   }
 
@@ -121,6 +124,9 @@ testequivalence <- function(formula, data, lower, upper, type = c("auto", "means
   p_low <- if (is.finite(lower)) p_lower_fn(t_low) else 0
   p_up <- if (is.finite(upper)) p_upper_fn(t_up) else 0
   objective <- if (is.finite(lower) && is.finite(upper)) "equivalence" else "noninferiority"
+  method <- if (objective == "equivalence") {
+    paste0("TOST, ", method, " (difference in ", if (type == "means") "means" else "proportions", ")")
+  } else paste0("One-sided ", method, " (non-inferiority)")
   q <- upper_q(1 - alpha)
   ci <- c(if (is.finite(lower)) est - q * se else -Inf, if (is.finite(upper)) est + q * se else Inf)
   if (objective == "equivalence") ci <- est + c(-1, 1) * q * se
@@ -197,7 +203,9 @@ testequivalence <- function(formula, data, lower, upper, type = c("auto", "means
       check_independence_note(),
       assumption_check("Margin fixed in advance", "assumed", "The margin must come from clinical reasoning before seeing the data.")
     ),
-    recommended = list(test = method, rationale = paste0("The question is whether the difference lies within ", bounds_txt, ", so absence of a significant difference is not enough; both one-sided nulls are tested.")),
+    recommended = list(test = method, rationale = paste0("The question is whether the difference lies within ", bounds_txt,
+      ", so absence of a significant difference is not enough; ",
+      if (objective == "equivalence") "both one-sided nulls are tested." else "the one-sided null at the finite margin is tested.")),
     primary_test = primary,
     alternative_tests = list(one_sided = one_sided),
     effect_size = effect,

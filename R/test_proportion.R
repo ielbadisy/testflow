@@ -10,8 +10,10 @@
 #'   complex survey design: sampling weights, primary sampling units and
 #'   strata. When any is given, the primary test becomes design-based (via the
 #'   `survey` package): the weighted proportion, its linearisation SE, a
-#'   t test of \eqn{H_0: \pi = p} as in `survey::svyttest()`, and a
-#'   logit CI from `survey::svyciprop()`. The design effect is reported. The
+#'   t test of \eqn{H_0: \pi = p} on `survey::degf(design)` df (printed
+#'   as "t(df) = ..."), and a logit CI from `survey::svyciprop()` with the
+#'   same df. The design effect is reported, and the plot shows weighted
+#'   proportions with the design-based CI. The
 #'   unweighted exact and approximate tests stay in `alternative_tests`.
 #'   Default `NULL` keeps the simple random sample analysis.
 #' @param exact Two-sided p-value of the exact binomial test. `"minlike"`
@@ -19,7 +21,12 @@
 #'   outcomes no more likely than the observed one; `"central"` doubles the
 #'   smaller tail, \eqn{\min(1, 2\min\{P(X \le x), P(X \ge x)\})}, which
 #'   matches the Clopper-Pearson interval (the p-value is below `alpha`
-#'   exactly when the interval excludes `p`).
+#'   exactly when the interval excludes `p`). Used only when `alternative`
+#'   is `"two.sided"`.
+#' @param alternative `"two.sided"` (default), `"less"` or `"greater"`
+#'   (true proportion above `p`). Passed to `stats::binom.test()` and
+#'   `stats::prop.test()`; the design-based test uses the matching t tail
+#'   and a one-sided logit bound. The stated null is one-sided too.
 #' @return A `testflow` object with class `testflow_proportion`. The object is
 #' a list containing the cleaned data, categorical descriptives, assumption
 #' checks, recommended exact or approximate one-sample proportion test, primary
@@ -35,8 +42,9 @@
 #' Statistical Software}, 9(1), 1-19.
 #' @export
 testproportion <- function(data, outcome, success, p = 0.5, alpha = 0.05, plot = TRUE, na.rm = TRUE,
-                           weights = NULL, cluster = NULL, strata = NULL, exact = c("minlike", "central")) {
-  exact <- match.arg(exact)
+                           weights = NULL, cluster = NULL, strata = NULL, exact = c("minlike", "central"),
+                           alternative = c("two.sided", "less", "greater")) {
+  exact <- match.arg(exact); alternative <- match.arg(alternative)
   outcome_nm <- rlang::as_name(rlang::ensym(outcome))
   design_cols <- c(weights, cluster, strata)
   if (!is.null(design_cols) && (!is.character(design_cols) || any(lengths(list(weights, cluster, strata)) > 1))) {
@@ -46,25 +54,33 @@ testproportion <- function(data, outcome, success, p = 0.5, alpha = 0.05, plot =
   warn_if(!success %in% unique(stats::na.omit(df[[outcome_nm]])), "The declared `success` level is not present in the data.")
   success_n <- sum(df[[outcome_nm]] == success, na.rm = TRUE)
   total_n <- sum(!is.na(df[[outcome_nm]]))
-  binom <- stats::binom.test(success_n, total_n, p = p)
-  if (exact == "central") binom$p.value <- min(1, 2 * min(stats::pbinom(success_n, total_n, p),
+  binom <- stats::binom.test(success_n, total_n, p = p, alternative = alternative, conf.level = 1 - alpha)
+  if (exact == "central" && alternative == "two.sided") binom$p.value <- min(1, 2 * min(stats::pbinom(success_n, total_n, p),
                                                           stats::pbinom(success_n - 1, total_n, p, lower.tail = FALSE)))
-  prop <- suppressWarnings(stats::prop.test(success_n, total_n, p = p, correct = FALSE))
+  prop <- suppressWarnings(stats::prop.test(success_n, total_n, p = p, alternative = alternative, conf.level = 1 - alpha,
+                                                correct = FALSE))
   expected_success <- total_n * p
   expected_failure <- total_n * (1 - p)
   approx_ok <- expected_success >= 5 && expected_failure >= 5
   warn_if(!approx_ok && expected_success >= 3 && expected_failure >= 3, "Proportion test approximation is borderline; exact binomial results are safer.")
   effect <- .bt(name = "Observed proportion", estimate = success_n / total_n, magnitude = NA_character_)
-  h0 <- h0_proportion(outcome_nm, p)
+  h0 <- if (alternative == "two.sided") h0_proportion(outcome_nm, p) else
+    paste0("H0: the true proportion of ", outcome_nm, " successes is ", if (alternative == "greater") "at most " else
+      "at least ", p, ".")
   primary <- if (approx_ok) prop else binom
   primary_name <- if (approx_ok) "One-sample proportion test" else "Exact binomial test"
+  survey_res <- if (length(design_cols)) proportion_survey_test(df, outcome_nm, success, p, alpha, weights, cluster, strata,
+                                                                alternative)
   plt <- if (plot) {
     # Every observed level with its real label; the success level is blue, with its CI and the reference p.
+    # With a survey design the bars are weighted proportions and the error bar is the design-based CI.
     y <- as.character(catlev(df[[outcome_nm]])); s <- as.character(catlev(success))
     lv <- c(s, setdiff(levels(catlev(df[[outcome_nm]])), s)); y <- factor(y, lv)
-    ci <- if (approx_ok) wilson_ci(success_n, total_n, alpha) else
+    w <- if (is.null(weights)) rep(1, length(y)) else df[[weights]]
+    ci <- if (!is.null(survey_res)) survey_res$ci2 else if (approx_ok) wilson_ci(success_n, total_n, alpha) else
       stats::binom.test(success_n, total_n, conf.level = 1 - alpha)$conf.int
-    pd <- data.frame(level = factor(lv, lv), prop = as.vector(table(y)) / total_n, n = as.vector(table(y)))
+    pd <- data.frame(level = factor(lv, lv), prop = as.vector(tapply(w, y, sum, default = 0)) / sum(w),
+                     n = as.vector(table(y)))
     pd$hit <- pd$level == s
     ggplot2::ggplot(pd, ggplot2::aes(x = .data$level, y = .data$prop, fill = .data$hit)) +
       ggplot2::geom_col(width = 0.6) +
@@ -75,21 +91,20 @@ testproportion <- function(data, outcome, success, p = 0.5, alpha = 0.05, plot =
                         size = 3) +
       ggplot2::scale_fill_manual(values = c(`TRUE` = TFCOL[["a1"]], `FALSE` = TFCOL[["line"]]), guide = "none") +
       ggplot2::scale_y_continuous(labels = function(b) paste0(100 * b, "%"), expand = ggplot2::expansion(c(0, 0.05))) +
-      ggplot2::labs(subtitle = plot_subtitle(primary_name, primary), caption = paste0(
-        "Bar: ", s, " (", success_n, "/", total_n, ") with ", 100 * (1 - alpha), "% ",
-        if (approx_ok) "Wilson" else "Clopper-Pearson", " CI; dashed: reference proportion."),
+      ggplot2::labs(subtitle = if (is.null(survey_res)) plot_subtitle(primary_name, primary) else
+        plot_subtitle("Design-based proportion t test", survey_res$test), caption = paste0(
+        "Bar: ", s, " (", success_n, "/", total_n, if (!is.null(survey_res)) ", weighted", ") with ", 100 * (1 - alpha),
+        "% ", if (!is.null(survey_res)) "design-based logit" else if (approx_ok) "Wilson" else "Clopper-Pearson",
+        " CI;", if (!is.null(survey_res)) "\n" else " ", "dashed: reference proportion."),
         x = outcome_nm, y = "Percent") +
       tftheme() + ggplot2::theme(panel.grid.major.x = ggplot2::element_blank())
   } else NULL
   out <- new_testflow("proportion", "one categorical proportion", outcome_nm, data = df, descriptives = descriptives_categorical(df, outcome_nm), assumptions = assumption_checks(check_independence_note(), assumption_check("Fixed number of trials", "assumed", "The workflow treats the observed sample size as fixed."), assumption_check("Expected successes and failures", ifelse(approx_ok, "acceptable", "not acceptable"), ifelse(approx_ok, "Approximate one-sample proportion test is reasonable.", "Exact binomial test is safer for small expected counts."), details = paste0("expected_success = ", format(expected_success, digits = 3), "; expected_failure = ", format(expected_failure, digits = 3)))), recommended = list(test = primary_name), primary_test = add_null_hypothesis(safe_tidy_htest(primary, primary_name), h0), alternative_tests = list(exact_binomial = add_null_hypothesis(safe_tidy_htest(binom, "Exact binomial test"), h0), prop_test = add_null_hypothesis(safe_tidy_htest(prop, "One-sample proportion test"), h0)), effect_size = effect, plot = plt, call = match.call(), subclass = "proportion")
   if (length(design_cols)) {
-    survey_res <- proportion_survey_test(df, outcome_nm, success, p, alpha, weights, cluster, strata)
     out$alternative_tests <- c(list(primary_unweighted = out$primary_test), out$alternative_tests)
-    out$primary_test <- add_null_hypothesis(safe_tidy_htest(survey_res$test, "Design-based proportion test"), h0)
-    if (plot) out$plot <- out$plot + ggplot2::labs(subtitle = plot_subtitle("Design-based proportion test (bars unweighted)",
-                                                                             survey_res$test))
+    out$primary_test <- add_null_hypothesis(safe_tidy_htest(survey_res$test, "Design-based proportion t test"), h0)
     out$primary_test$conf.level <- 1 - alpha
-    out$recommended <- list(test = "Design-based proportion test", rationale = "Survey design columns were supplied, so inference uses the weighted estimate and design-based SE.")
+    out$recommended <- list(test = "Design-based proportion t test", rationale = "Survey design columns were supplied, so inference uses the weighted estimate and design-based SE.")
     out$effect_size <- .bt(name = "Weighted proportion", estimate = survey_res$estimate, magnitude = NA_character_)
     out$survey <- survey_res$summary
     out$assumptions <- rbind(out$assumptions, assumption_check("Survey design", "assumed", "Weights, clusters and strata describe the sampling design; clusters are treated as sampled with replacement within strata.", details = paste0("design effect = ", format(survey_res$summary$deff, digits = 3), "; design df = ", survey_res$summary$df)))
@@ -98,7 +113,7 @@ testproportion <- function(data, outcome, success, p = 0.5, alpha = 0.05, plot =
   out
 }
 
-proportion_survey_test <- function(df, outcome_nm, success, p, alpha, weights, cluster, strata) {
+proportion_survey_test <- function(df, outcome_nm, success, p, alpha, weights, cluster, strata, alternative = "two.sided") {
   if (!requireNamespace("survey", quietly = TRUE)) {
     stop("Package `survey` is required for weighted proportions. Install it with install.packages(\"survey\").", call. = FALSE)
   }
@@ -111,16 +126,22 @@ proportion_survey_test <- function(df, outcome_nm, success, p, alpha, weights, c
   est <- survey::svymean(~.testflow_success, design, deff = TRUE)
   phat <- unname(stats::coef(est))
   se <- unname(survey::SE(est))
-  # Same df as survey::svyttest() (design df minus one for the mean).
-  dfree <- survey::degf(design) - 1
+  # Design df as in survey::svyciprop() and confint(svymean(), df = degf(design)).
+  dfree <- survey::degf(design)
   tstat <- (phat - p) / se
-  ci <- survey::svyciprop(~.testflow_success, design, method = "logit", level = 1 - alpha)
-  ci <- unname(stats::confint(ci))
+  cip <- function(level) as.numeric(stats::confint(survey::svyciprop(~.testflow_success, design, method = "logit",
+                                                                     level = level)))
+  ci2 <- cip(1 - alpha)
+  # One-sided: the matching bound of the 1 - 2 alpha logit interval, as stats::binom.test() does.
+  ci <- if (alternative == "two.sided") ci2 else if (alternative == "greater") c(cip(1 - 2 * alpha)[1], 1) else
+    c(0, cip(1 - 2 * alpha)[2])
+  pv <- switch(alternative, two.sided = 2 * stats::pt(-abs(tstat), dfree), greater = stats::pt(-tstat, dfree),
+               less = stats::pt(tstat, dfree))
   test <- structure(list(
-    statistic = c(t = tstat), parameter = c(df = dfree), p.value = 2 * stats::pt(-abs(tstat), dfree),
-    estimate = c(p = phat), null.value = c(p = p), conf.int = structure(as.numeric(ci), conf.level = 1 - alpha),
-    alternative = "two.sided", method = "Design-based one-sample proportion test", data.name = outcome_nm
+    statistic = c(t = tstat), parameter = c(df = dfree), p.value = pv,
+    estimate = c(p = phat), null.value = c(p = p), conf.int = structure(ci, conf.level = 1 - alpha),
+    alternative = alternative, method = "Design-based one-sample proportion t test", data.name = outcome_nm
   ), class = "htest")
   deff <- unname(survey::deff(est))
-  list(test = test, estimate = phat, summary = .bt(estimate = phat, se = se, conf.low = ci[1], conf.high = ci[2], df = dfree, deff = deff, n = nrow(df)))
+  list(test = test, estimate = phat, ci2 = ci2, summary = .bt(estimate = phat, se = se, conf.low = ci[1], conf.high = ci[2], df = dfree, deff = deff, n = nrow(df)))
 }
