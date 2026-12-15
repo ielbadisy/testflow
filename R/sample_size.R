@@ -655,7 +655,9 @@ samplesizebinary <- function(
 #'   is given; with neither, the size is the number of events.
 #' @param alpha Type I error rate.
 #' @param power Target power.
-#' @param allocation Allocation ratio `n_B / n_A`.
+#' @param allocation Allocation ratio `n_B / n_A` (default 1, equal arms);
+#'   `2` puts two subjects in arm B for each in arm A. Used by every
+#'   objective and both events formulas.
 #' @param dropout Expected dropout proportion.
 #' @param method Events formula for superiority: `"schoenfeld"` (default;
 #'   log-rank under proportional hazards, Schoenfeld 1981) or `"freedman"`
@@ -673,25 +675,32 @@ samplesizebinary <- function(
 #' one-sided designs) standard normal quantiles and \eqn{HR} the planned
 #' hazard ratio:
 #'
+#' With allocation ratio \eqn{r = n_B/n_A} (`allocation`):
+#'
 #' Superiority, Schoenfeld (`method = "schoenfeld"`):
-#' \deqn{D_{total} = \frac{4(z_{1-\alpha/2}+z_{1-\beta})^2}{[\log(HR)]^2}}
+#' \deqn{D_{total} = \frac{(1+r)^2(z_{1-\alpha/2}+z_{1-\beta})^2}{r[\log(HR)]^2}}
 #'
 #' Superiority, Freedman (`method = "freedman"`):
-#' \deqn{D_{total} = \frac{(HR+1)^2(z_{1-\alpha/2}+z_{1-\beta})^2}{(HR-1)^2}}
+#' \deqn{D_{total} = \frac{(1+r\,HR)^2(z_{1-\alpha/2}+z_{1-\beta})^2}{r(HR-1)^2}}
 #'
 #' Non-inferiority, with \eqn{d_{NI} = \log(HR_M) - \log(HR)}:
-#' \deqn{D_{total} \approx \frac{4(z_{1-\alpha}+z_{1-\beta})^2}{d_{NI}^2}}
+#' \deqn{D_{total} \approx \frac{(1+r)^2(z_{1-\alpha}+z_{1-\beta})^2}{r\,d_{NI}^2}}
 #'
 #' Equivalence, with log-hazard-ratio bounds \eqn{\theta_L, \theta_U} and
 #' \eqn{d_{EQ} = \min(\theta-\theta_L,\ \theta_U-\theta)}:
-#' \deqn{D_{total} \approx \frac{4(z_{1-\alpha}+z_{1-\beta})^2}{d_{EQ}^2}}
+#' \deqn{D_{total} \approx \frac{(1+r)^2(z_{1-\alpha}+z_{1-\beta})^2}{r\,d_{EQ}^2}}
+#'
+#' With \eqn{r = 1}, \eqn{(1+r)^2/r = 4}. The Schoenfeld events equal
+#' `gsDesign::nEvents(ratio = r)` and the Freedman sizes
+#' `powerSurvEpi::ssizeCT.default(k = r)`.
 #'
 #' Required total events \eqn{D_{total}} are converted to a total sample size
-#' using the planned survival probabilities \eqn{S_A(t), S_B(t)} under equal
-#' allocation:
-#' \deqn{N_{total} = \frac{2D_{total}}{(1-S_A(t))+(1-S_B(t))}}
-#' After dropout inflation each arm gets \eqn{\lceil N_{total}/2 \rceil}, so
-#' `n_per_group` has two equal arms and `n_total` is their (even) sum.
+#' using the planned survival probabilities \eqn{S_A(t), S_B(t)}:
+#' \deqn{N_{total} = \frac{(1+r)D_{total}}{(1-S_A(t))+r(1-S_B(t))}}
+#' Under equal allocation each arm gets \eqn{\lceil N_{total}/2 \rceil} after
+#' dropout inflation, so `n_per_group` has two equal arms and `n_total` is
+#' their (even) sum; otherwise arm A gets \eqn{\lceil N_{total}/(1+r) \rceil}
+#' and arm B \eqn{\lceil r N_{total}/(1+r) \rceil}, each inflated for dropout.
 #'
 #' Without `survival_a` only the events can be computed: `n_total`,
 #' `n_per_group` and `n` are `NA`, `required_events` holds the events and a
@@ -746,9 +755,7 @@ samplesizesurvival <- function(
   sample_size_validate_probability(power, "power")
   sample_size_validate_dropout(dropout)
   sample_size_validate_positive(allocation, "allocation")
-  if (!isTRUE(all.equal(allocation, 1))) {
-    stop("Survival sample size currently assumes equal allocation.", call. = FALSE)
-  }
+  r <- allocation; cr <- (1 + r)^2 / r
   sample_size_validate_positive(hr, "hr")
   # Without survival_b the experimental arm follows proportional hazards; before, n silently equalled the events.
   if (!is.null(survival_a) && is.null(survival_b)) survival_b <- survival_a^hr
@@ -767,8 +774,8 @@ samplesizesurvival <- function(
     if (isTRUE(all.equal(log(hr), 0))) {
       stop("The hazard ratio must differ from 1 for superiority planning.", call. = FALSE)
     }
-    total_events <- if (method == "schoenfeld") 4 * (z_alpha_two + z_power)^2 / log(hr)^2
-      else (hr + 1)^2 * (z_alpha_two + z_power)^2 / (hr - 1)^2
+    total_events <- if (method == "schoenfeld") cr * (z_alpha_two + z_power)^2 / log(hr)^2
+      else (r * hr + 1)^2 * (z_alpha_two + z_power)^2 / (r * (hr - 1)^2)
     lab <- paste0("survival ", if (method == "schoenfeld") "Schoenfeld" else "Freedman", " events formula")
     note <- NULL
   } else if (objective == "noninferiority") {
@@ -777,7 +784,7 @@ samplesizesurvival <- function(
     if (d_ni <= 0) {
       stop("The non-inferiority distance must be positive: log(margin_hr) - log(hr) > 0.", call. = FALSE)
     }
-    total_events <- 4 * (z_alpha_one + z_power)^2 / (d_ni^2)
+    total_events <- cr * (z_alpha_one + z_power)^2 / (d_ni^2)
     lab <- "survival non-inferiority event approximation"
     note <- paste0("Distance to the non-inferiority boundary = ", format_sample_value(d_ni), ".")
     fmt_hr <- paste0(fmt_hr, ", margin_hr = ", format_sample_value(margin_hr))
@@ -792,7 +799,7 @@ samplesizesurvival <- function(
     if (d_eq <= 0) {
       stop("The equivalence distance must be positive: the planned hazard ratio must lie inside the bounds.", call. = FALSE)
     }
-    total_events <- 4 * (z_alpha_one + z_power)^2 / (d_eq^2)
+    total_events <- cr * (z_alpha_one + z_power)^2 / (d_eq^2)
     lab <- "survival equivalence event approximation"
     note <- paste0("Distance to the nearest equivalence boundary = ", format_sample_value(d_eq), ".")
   }
@@ -813,21 +820,26 @@ samplesizesurvival <- function(
       plot_data = sample_size_plot_frame("Required events", total_events, events)
     ))
   }
-  n_total_raw <- sample_size_events_to_n(total_events, survival_a, survival_b, accrual_duration, follow_up)
-  # Equal allocation: round each arm up so that the arms are equal and add up to n_total.
-  n_arm <- sample_size_round(sample_size_apply_dropout(sample_size_round(n_total_raw), dropout) / 2)
-  n_adj <- 2L * n_arm
+  n_total_raw <- sample_size_events_to_n(total_events, survival_a, survival_b, accrual_duration, follow_up, r)
+  # Equal allocation: round each arm up so that the arms are equal and add up to n_total; else round each arm.
+  arms <- if (isTRUE(all.equal(r, 1))) rep(sample_size_round(sample_size_apply_dropout(sample_size_round(n_total_raw),
+                                                                                         dropout) / 2), 2)
+    else sample_size_apply_dropout(sample_size_round(n_total_raw * c(1, r) / (1 + r)), dropout)
+  n_arm <- arms[1]; n_adj <- sum(arms)
   sample_size_result(
     endpoint = "survival", design = "parallel", objective = objective, method = lab,
-    n = n_total_raw, n_adjusted = n_adj, n_per_group = c(A = n_arm, B = n_arm), n_total = n_adj,
+    n = n_total_raw, n_adjusted = n_adj, n_per_group = c(A = arms[1], B = arms[2]), n_total = n_adj,
     required_events = events,
     assumptions = sample_size_assumptions(
-      "Two independent groups are assumed.",
+      if (r == 1) "Two independent groups are assumed." else
+        paste0("Two independent groups, allocation B:A = ", format_sample_value(r), "."),
       if (is.null(note)) "Event probabilities are derived from the planned survival probabilities." else note,
       accrual_note
     ),
-    report = paste0(head, ", estimated total sample size = ", format_sample_count(n_adj), " (", format_sample_count(n_arm),
-                    " per arm)."),
+    report = paste0(head, ", estimated total sample size = ", format_sample_count(n_adj), " (",
+                    if (r == 1) paste0(format_sample_count(n_arm), " per arm") else
+                      paste0(format_sample_count(arms[1]), " in arm A, ", format_sample_count(arms[2]),
+                             " in arm B, allocation ", format_sample_value(r), ":1"), ")."),
     plot_data = sample_size_plot_frame("Required total sample size", n_total_raw, n_adj)
   )
 }
@@ -2460,7 +2472,8 @@ sample_size_apply_dropout <- function(n, dropout) {
   sample_size_round(n / (1 - dropout))
 }
 
-sample_size_events_to_n <- function(events_total, survival_a = NULL, survival_b = NULL, accrual_duration = NULL, follow_up = NULL) {
+sample_size_events_to_n <- function(events_total, survival_a = NULL, survival_b = NULL, accrual_duration = NULL, follow_up = NULL,
+                                    allocation = 1) {
   if (is.null(survival_a) || is.null(survival_b)) {
     return(events_total)
   }
@@ -2479,7 +2492,7 @@ sample_size_events_to_n <- function(events_total, survival_a = NULL, survival_b 
     q_a <- 1 - survival_a
     q_b <- 1 - survival_b
   }
-  2 * events_total / (q_a + q_b)
+  (1 + allocation) * events_total / (q_a + allocation * q_b)
 }
 
 # Uniform-accrual event probability (spec Sec. 24.2): survival is assumed
