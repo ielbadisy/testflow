@@ -26,7 +26,9 @@ as_tibble(x, ...)
 \value{
 A one-row table with the workflow name, design, variables,
 recommended test, null hypothesis, statistic, degrees of freedom when
-available, p-value, confidence interval when available, effect-size fields,
+available (\code{df}, and \code{df2} for the denominator df of F tests such as the
+Welch ANOVA, so \code{F(df, df2)} can be rebuilt; \code{NA} for single-df tests),
+p-value, confidence interval when available, effect-size fields,
 and decision text. For a sample-size object: endpoint, design, objective,
 method, sample sizes, report and any diagnostics.
 }

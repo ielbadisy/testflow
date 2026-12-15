@@ -1,3 +1,105 @@
+# testflow 1.3.0
+
+## Breaking changes
+
+* Sign conventions: `testbootstrap()` and `testpermutation()` report first level minus second (or first / second),
+  like `testtwogroups()`; `testpermutation(alternative = "greater")` means larger values in the first level. Post
+  hoc tables of `testgroups()`, `testrepeated()` and `testrepeatedlong()` report every estimate and signed
+  statistic as group1 minus group2 (p values unchanged), and the post hoc plot labels pairs "group1 - group2".
+* `samplesizeclusteradjust()` returns a `sample_size_cluster` object (design effect, n and clusters per arm,
+  report, plot) instead of a bare integer; the old value is `x$n_per_group`. It accepts a planning object as
+  `n_ind`, takes vectors of `m` / `rho`, and gains `arms`.
+* `testdunn()` returns a testflow object (Kruskal-Wallis primary test, Dunn table in `$posthoc$table`) with print,
+  plot and `report()`; new `alpha` and `plot` arguments.
+* `$primary_test` and each `$alternative_tests` element are basetables, not tibbles.
+* Changed defaults:
+  * `teststratified()`: `correct = FALSE`, as `testcategorical()`.
+  * `testroc()`: `method = "delong"`; the AUC interval is truncated to [0, 1].
+  * `testcorrelationmatrix()`: `method = "pearson"`, as `testcorrelation()`; new `p.adjust.method = "BH"`, and the
+    headline p and `summary()` decision use the smallest adjusted p.
+  * `samplesizesurvival()`: `method = "schoenfeld"` (default) or `"freedman"`; `"exponential"` and `"ph_only"`
+    are deprecated aliases. Without `survival_a` only events are computed: `n_total` is `NA` and a message says so.
+* `samplesizecontinuous()`: `margin` is the non-inferiority / equivalence margin; passing it as `delta` is
+  deprecated.
+
+## New functions
+
+* `samplesizemultinomial()`: sample size for the multinomial goodness-of-fit test (noncentral chi-square), also
+  reached by `samplesize(endpoint = "multinomial")`.
+* `samplesizekappa()` and `samplesizeicc()` planning functions.
+
+## New arguments
+
+* `testproportion(alternative)`; `testcorrelation(alternative)`; `testcategorical(correct)` (default `FALSE`);
+  `testpairedcategorical(exact)` (exact McNemar); `testmultinomial(estimated)` (lowers the df).
+* `term` in `testlinearregression()`, `testlogisticregression()`, `testordinalregression()`,
+  `testmultinomialregression()`: the F / LR test of the named term(s) is the primary result (omnibus in
+  `$alternative_tests$omnibus`); `$alternative_tests$terms` gives one F / LR test per term (J - 1 df for
+  multinomial).
+* `testcox(term)`: the Wald test of the named term(s) is the primary result; LR test in
+  `$alternative_tests$term_lr`, omnibus in `$alternative_tests$omnibus`.
+* `testsurvival(rho, alternative)`: Fleming-Harrington weighted log-rank, one-sided test for two groups (printed
+  as the signed z); more than two groups are accepted.
+* `testdiagnostic(se0, sp0)`: target tests of sensitivity and specificity.
+* `testtrend()` accepts the data-first form `testtrend(data, outcome, exposure)`.
+
+## Fixes and output changes
+
+* `testtwogroups()` and `testonesample()` state a one-sided null when `alternative` is one-sided, for every method.
+* `testtwogroups(method = "brunnermunzel")` plots group medians with theta and its CI in the subtitle.
+* `testonesample(method = "wilcoxon")` returns the Hodges-Lehmann pseudo-median with its CI and a matched-pairs
+  rank-biserial effect size.
+* `testproportion()` with a survey design uses `survey::degf(design)` df (as `svyciprop()`), is labelled a t
+  test, and plots weighted proportions with the design-based CI.
+* `testequivalence()` non-inferiority is labelled "One-sided Welch t (non-inferiority)" (or Student t / Wald z),
+  not TOST, and its report labels the "95% one-sided" interval.
+* `testcategorical()`: for 2 x 2 tables the headline effect size is the risk difference with its Newcombe CI;
+  Cramer's V moves to `$alternative_tests$cramers_v` (headline for larger tables). "Recommended test" prints the
+  expected-count rule.
+* `testpairedcategorical()` states the marginal-homogeneity null; effect sizes are the marginal difference (Wald
+  CI) and the discordant odds ratio (exact CI).
+* `testrepeatedcategorical()` codes measures on a common level set (fixes a crash with a constant column); null
+  worded as exchangeability; `id` deprecated; effect size "Kendall's W from Cochran Q".
+* `testmultinomial()` shows the null probabilities in the H0 and report; `p = NULL` no longer warns.
+* `testcorrelation()`: effect sizes named "Pearson's r", "Spearman's rho", "Kendall's tau", with magnitudes from
+  correlation cut-offs (tau mapped to the r scale); with `covariates`, marginal checks labelled "(marginal)".
+* Regression: H0 built from term labels including interactions; with `units`, interaction coefficients are scaled
+  by the product of the units; VIFs with interactions come from the main-effects model; McFadden's pseudo R
+  squared no longer gets an eta-squared magnitude label; `testordinalregression(potest = "lr")` is a nested LR
+  test against the non-proportional cumulative logit.
+* `summary()` no longer prints "H0: H0:"; the interval label follows the stored `conf.level` (90% for TOST,
+  one-sided for non-inferiority); no "[NA, NA]" line. Welch ANOVA prints both df; `as_tibble()` /
+  `as.data.frame()` gain a `df2` column.
+* The `$assumptions` table stores every check's p value in `p_value`, and `print()` shows it for every check.
+* `report()` gives the CI of the effect estimate when it has one.
+* `print()` of `testgroups()` shows the post hoc table.
+* `plot()` warns on unused arguments passed through `...`.
+* `makecardiodata()` seeds locally and restores the caller's random number stream.
+* `sumtab()` stores `p.value` and `SMD` as numbers; printed tables are unchanged.
+* `testgroups(posthoc = "welch" / "wilcoxon")`: the table keeps estimate, statistic, per-comparison CI and raw
+  `p` next to `p.adj`; the post hoc plot names these per-comparison CIs.
+* `testfactorial()`: `type` accepts integer or character values; Type III always uses sum-to-zero contrasts;
+  effect size is partial eta squared per term, all terms printed; `$alternative_tests$effect_sizes` gives eta
+  squared, partial and generalized eta squared; descriptives by design cell; Type I note corrected.
+* `testtrend()`: ordinal result labelled chi-square(1).
+* `testrepeated()` / `testrepeatedlong()`: checks and plot use the subjects with every measure, in the order of
+  `measures`; numeric `times` give a numeric axis; mixed-ANOVA sums-of-squares type documented. Descriptives
+  keep the factor or measure order.
+* Kendall's W (Friedman, Cochran Q) and the matched-pairs rank-biserial r use the 0.1 / 0.3 / 0.5 thresholds.
+* Every `samplesize*()` object fills both `n_per_group` and `n_total`; survival plans have two equal arms.
+* `samplesizecontinuous(design = "paired", objective = "equivalence")`: removed a spurious factor 2; agrees with
+  PowerTOST's paired TOST. `design = "repeated"` reports the effective SD of the subject mean and documents the
+  estimand.
+* `samplesizeprecision(method = "wald")` warns only when n p or n (1 - p) is below 10.
+* Power-curve captions for the noncentral chi-square, kappa and ICC plans; the planned n label stays inside the
+  plot.
+* `testagreement()` unweighted orders categories by factor levels.
+* `testdiagnostic()`: the primary statistic is the number correct (printed "number correct = 121"), the interval
+  the two-sided accuracy CI, no df.
+* `testicc()` reports the average-measure forms ICC(1,k), ICC(2,k), ICC(3,k).
+* `testoutliers()` counts distinct flagged rows including Mahalanobis flags, reports rows of the original data,
+  uses group-specific fences, and warns only when needed.
+
 # testflow 1.2.1
 
 * Removed the 34 underscore names deprecated in 1.1.1 (`test_two_groups()`, `sample_size()`, `report_test()`, ...).

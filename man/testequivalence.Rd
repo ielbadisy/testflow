@@ -57,7 +57,10 @@ for example \code{units = "kg"} gives "Mean difference (F - M), kg".}
 \value{
 A \code{testflow} object with class \code{testflow_equivalence}. The
 primary result is the binding one-sided test (larger p-value), with the
-difference CI. \verb{$alternative_tests$one_sided} holds both one-sided tests.
+difference CI. Its \code{method} is "TOST, Welch t (difference in means)" (or
+Student t, or Wald z for proportions) for equivalence, and "One-sided
+Welch t (non-inferiority)" (or Student t, Wald z) when one bound is
+infinite, since only one one-sided test is then run. \verb{$alternative_tests$one_sided} holds both one-sided tests.
 }
 \description{
 Two one-sided tests (TOST) of whether the difference between two groups

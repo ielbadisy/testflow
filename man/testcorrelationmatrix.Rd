@@ -7,11 +7,12 @@
 testcorrelationmatrix(
   data,
   vars,
-  method = c("spearman", "pearson", "kendall"),
+  method = c("pearson", "spearman", "kendall"),
   alpha = 0.05,
   plot = TRUE,
   na.rm = TRUE,
-  covariates = NULL
+  covariates = NULL,
+  p.adjust.method = "BH"
 )
 }
 \arguments{
@@ -19,7 +20,8 @@ testcorrelationmatrix(
 
 \item{vars}{Numeric columns.}
 
-\item{method}{Correlation method.}
+\item{method}{Correlation method: \code{"pearson"} (default since 1.3.0, as in
+\code{\link[=testcorrelation]{testcorrelation()}}; it was \code{"spearman"}), \code{"spearman"} or \code{"kendall"}.}
 
 \item{alpha}{Significance level.}
 
@@ -30,6 +32,9 @@ testcorrelationmatrix(
 \item{covariates}{Optional character vector of columns to partial out of
 every pair (see \code{\link[=testcorrelation]{testcorrelation()}}); each pair then uses its rows
 complete on the pair and the covariates. Pearson or Spearman only.}
+
+\item{p.adjust.method}{Multiplicity adjustment of the pairwise p values,
+one of \link[stats:p.adjust]{stats::p.adjust.methods}; default \code{"BH"} (Benjamini-Hochberg).}
 }
 \value{
 A \code{testflow} object with class \code{testflow_correlation_matrix}. The
@@ -38,12 +43,14 @@ screening assumptions, selected correlation-matrix method, pairwise
 correlation matrix, pairwise p-value table, maximum absolute correlation as
 an effect-size summary, optional heatmap \code{ggplot}, original call, and report
 text. The pairwise results (one row per variable pair: \code{var1}, \code{var2},
-\code{estimate}, raw \code{p}, pairwise-complete \code{n}, and Benjamini-Hochberg adjusted
-\code{p.adj}) are in \verb{$posthoc}, and also in
-\verb{$alternative_tests$correlation_table}; the matrix is in
-\verb{$alternative_tests$correlation_matrix}. \verb{$primary_test} is only a summary:
-its \code{p.value} is the smallest unadjusted pairwise p-value and its
-\code{statistic} is \code{NA}. Use \verb{$posthoc$p.adj} for inference on single pairs.
+\code{estimate}, raw \code{p}, pairwise-complete \code{n}, and adjusted \code{p.adj}) are in
+\verb{$posthoc}, and also in \verb{$alternative_tests$correlation_table}; the matrix
+is in \verb{$alternative_tests$correlation_matrix}. \verb{$primary_test} is only a
+summary: its \code{p.value} is the smallest adjusted pairwise p-value (so
+\code{summary()}'s decision is the adjusted one) and its \code{statistic} is \code{NA}.
+Use \verb{$posthoc$p.adj} for inference on single pairs. The effect size is
+the largest absolute correlation, labelled with the correlation cut-offs
+of \code{\link[=testcorrelation]{testcorrelation()}}.
 }
 \description{
 Test a correlation matrix

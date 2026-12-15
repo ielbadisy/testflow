@@ -8,7 +8,7 @@ teststratified(
   formula,
   data,
   event = NULL,
-  correct = TRUE,
+  correct = FALSE,
   alpha = 0.05,
   plot = TRUE,
   na.rm = TRUE
@@ -22,8 +22,11 @@ teststratified(
 \item{event}{Outcome level counted as the event. Default \code{NULL} uses the
 second level.}
 
-\item{correct}{Logical; continuity correction of the CMH statistic (as
-\code{stats::mantelhaen.test()}, default \code{TRUE}).}
+\item{correct}{Logical; continuity correction of the CMH statistic.
+Default \code{FALSE} (uncorrected CMH, the same default as
+\code{testcategorical()}, so the stratified and the crude analyses use the
+same kind of test); \code{TRUE} gives the corrected statistic, the default of
+\code{stats::mantelhaen.test()} and of earlier testflow versions.}
 
 \item{alpha}{Significance level.}
 

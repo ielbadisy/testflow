@@ -11,7 +11,8 @@ testlinearregression(
   plot = TRUE,
   na.rm = TRUE,
   pretests = TRUE,
-  view = c("auto", "fitted", "residuals")
+  view = c("auto", "fitted", "residuals"),
+  term = NULL
 )
 }
 \arguments{
@@ -35,13 +36,25 @@ the fit and the primary test are unchanged.}
 the data when the model has one numeric and one factor predictor (ANCOVA),
 and residuals against fitted values otherwise; \code{"fitted"} and
 \code{"residuals"} force one view.}
+
+\item{term}{Optional character vector of term labels as written in the
+formula (for example \code{"sex"} or \code{"neuroticism:extraversion"}; the order
+of the variables in an interaction does not matter) naming the
+coefficient(s) of the question. Their F test, the model against the
+same model without these terms on the same rows, becomes
+\verb{$primary_test}, and the omnibus test of all terms moves to
+\verb{$alternative_tests$omnibus}. Default \code{NULL} keeps the omnibus test as
+the primary result. Dropping a main effect that stays inside an
+interaction gives a warning (the test then depends on the coding of the
+other variable).}
 }
 \value{
 A \code{testflow} object with class \code{testflow_linear_regression}. The
 object is a list containing the cleaned data, descriptive statistics,
 residual/homoscedasticity/multicollinearity assumption checks, the overall
-model F-test as the primary result with null hypothesis, the per-term
-coefficient table, R squared and adjusted R squared as the effect size,
+model F-test (or the F test of \code{term}) as the primary result with null
+hypothesis, the per-term coefficient table, the F test of each term
+(\verb{$alternative_tests$terms}, as \code{drop1(test = "F")}), R squared and adjusted R squared as the effect size,
 optional \code{ggplot}, original call, and report text.
 }
 \description{
@@ -58,6 +71,11 @@ model:
 
 \deqn{R^2 = 1 - \frac{SS_{res}}{SS_{total}}, \qquad
 R^2_{adj} = 1 - (1-R^2)\frac{n-1}{n-p-1}}
+
+The multicollinearity check uses variance inflation factors
+(\code{\link[car:vif]{car::vif()}}). When the model has interaction terms, they are computed
+on the main-effects model: a product term is collinear with its
+components by construction.
 }
 \references{
 Draper NR, Smith H. \emph{Applied Regression Analysis} (3rd ed.). Wiley; 1998.

@@ -4,21 +4,35 @@
 \alias{samplesizeclusteradjust}
 \title{Adjust an individually randomized sample size for cluster randomization}
 \usage{
-samplesizeclusteradjust(n_ind, m, rho, cv_m = NULL)
+samplesizeclusteradjust(n_ind, m, rho, cv_m = NULL, arms = 2)
 }
 \arguments{
-\item{n_ind}{Individually randomized sample size (e.g. from
-\code{\link[=samplesizecontinuous]{samplesizecontinuous()}} or \code{\link[=samplesizebinary]{samplesizebinary()}}).}
+\item{n_ind}{Individually randomized size per arm: a number, or a
+\code{sample_size} object (e.g. from \code{\link[=samplesizecontinuous]{samplesizecontinuous()}} or
+\code{\link[=samplesizebinary]{samplesizebinary()}}) whose \code{n_per_group} is used, as
+\code{samplesizesequential(n_fixed = )} does.}
 
-\item{m}{Average cluster size.}
+\item{m}{Average cluster size. A vector is allowed (sensitivity grid).}
 
-\item{rho}{Intracluster correlation.}
+\item{rho}{Intracluster correlation. A vector is allowed (sensitivity grid).}
 
 \item{cv_m}{Coefficient of variation of cluster sizes, for unequal
 cluster sizes. \code{NULL} (the default) assumes equal cluster sizes.}
+
+\item{arms}{Number of arms when \code{n_ind} is a number (default 2); ignored
+for a \code{sample_size} object, whose groups are the arms.}
 }
 \value{
-The cluster-adjusted sample size.
+A \code{sample_size_cluster} object (also a \code{sample_size}): the design
+effect (\code{design_effect}), the adjusted size per arm (\code{n_per_group}, also
+\code{n_adjusted}) and in total (\code{n_total}), the clusters per arm
+(\code{clusters_per_group}, \code{ceiling(n / m)}) and in total (\code{clusters_total}),
+and a report sentence. It has \code{print()}, \code{summary()}, \code{report()} and
+\code{plot()} (the ICC curve of \code{\link[=plotclusteradjust]{plotclusteradjust()}}) methods. \code{grid} holds
+one row per combination of \code{m} and \code{rho}; with vectors, the main fields
+are those of the largest design effect (the conservative plan).
+Earlier versions returned a bare integer, now
+\code{x$n_per_group}.
 }
 \description{
 Adjust an individually randomized sample size for cluster randomization
@@ -30,6 +44,14 @@ Equal cluster size:
 Unequal cluster size (approximate), with coefficient of variation
 \eqn{CV_m}:
 \deqn{DE \approx 1 + \left((1+CV_m^2)m - 1\right)\rho}
+
+Clusters per arm are \eqn{\lceil n_{clustered} / m \rceil}.
+}
+\examples{
+p <- samplesizecontinuous(delta = 2, sd = 6.9, power = 0.9)
+x <- samplesizeclusteradjust(p, m = 45, rho = 0.17)
+x
+x$clusters_per_group
 }
 \references{
 Donner A, Klar N. \emph{Design and Analysis of Cluster Randomization Trials in

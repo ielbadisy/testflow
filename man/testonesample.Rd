@@ -47,6 +47,14 @@ quantile of Binomial(\eqn{n}, 0.5), the interval is
 \eqn{[x_{(k)}, x_{(n-k+1)}]} and its achieved coverage
 \eqn{1 - 2P(B \le k - 1)} (at least \eqn{1 - \alpha}) is in \code{conf.level};
 the bounds are \code{NA} when \eqn{n} is too small for that coverage.
+
+With \code{method = "wilcoxon"} the primary test carries the Hodges-Lehmann
+pseudo-median (the median of the Walsh averages) with its
+\eqn{1 - \alpha} CI, as \code{stats::wilcox.test(conf.int = TRUE, exact = FALSE)}, and \verb{$effect_size} is the matched-pairs rank-biserial correlation
+\eqn{r = (T^+ - T^-)/(T^+ + T^-)} of \code{outcome - mu} (zeros dropped),
+positive when values tend to lie above \code{mu}. With a one-sided
+\code{alternative} the stated null is one-sided, e.g. "the population mean is at
+most mu".
 }
 \description{
 Test one numeric sample against a reference value

@@ -31,8 +31,10 @@ set as \code{rater1}.}
 \item{weights}{\code{"unweighted"} (default) gives Cohen's kappa. \code{"linear"}
 or \code{"quadratic"} give Cohen's (1968) weighted kappa for ordered
 categories, with agreement weights \eqn{w_{ij} = 1 - |i-j|/(k-1)} or
-\eqn{1 - (i-j)^2/(k-1)^2}. Category order follows the factor levels
-(or numeric order), so code ordinal ratings as ordered factors.}
+\eqn{1 - (i-j)^2/(k-1)^2}. Category order (for the weights, the
+agreement table and the plot, weighted or not) follows the factor
+levels, else numeric order for numeric codes, else alphabetical order,
+so code ordinal ratings as ordered factors.}
 }
 \value{
 A \code{testflow} object with class \code{testflow_agreement}. The object

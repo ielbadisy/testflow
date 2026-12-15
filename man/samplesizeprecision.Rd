@@ -72,7 +72,9 @@ over a prevalence-local band of plausible event counts (see Details).
 Recorded but does not alter the \code{"wald"} closed-form calculation.}
 
 \item{min_expected_events}{For \code{endpoint = "binary"}, \code{design = "one_sample"} only: threshold below which the expected event count or
-expected non-event count triggers a rare-event diagnostic warning.}
+expected non-event count triggers a rare-event diagnostic warning. With
+\code{method = "wald"}, a separate warning about the normal approximation is
+given only when \eqn{np < 10} or \eqn{n(1-p) < 10} (at the adjusted n).}
 
 \item{max_n}{For \code{endpoint = "binary"}, \code{design = "one_sample"},
 \code{method \%in\% c("wilson", "exact")} only: upper bound for the minimum-n

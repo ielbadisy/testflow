@@ -33,18 +33,29 @@ subject). When supplied, a mixed (split-plot) ANOVA,
 \code{outcome ~ within * between + Error(id / within)}, is added as
 \verb{$alternative_tests$mixed_anova} (one row per term: between, within, and
 their interaction) and summarized in the report. The primary result stays
-the within-subject test (repeated-measures ANOVA or Friedman).}
+the within-subject test (repeated-measures ANOVA or Friedman). The mixed
+ANOVA uses the sequential (Type I) sums of squares of \code{\link[stats:aov]{stats::aov()}} on
+the subjects with every measure. The between term is alone in the
+subject stratum and the within term enters before the interaction, so
+the table equals the Type II table of \code{afex::aov_ez(type = 2)}. With
+unequal group sizes the within main effect differs from Type III
+(\code{afex}'s default), which averages the group profiles with equal
+weights; the interaction and the between term agree for both types.}
 
 \item{alpha}{Significance level.}
 
 \item{plot}{Logical; include a ggplot object.}
 
-\item{na.rm}{Logical; remove missing values. All tests use the subjects
-with every measure. Descriptives and the plot use every observed value.}
+\item{na.rm}{Logical; remove missing values. The tests, the assumption
+checks (normality per measure, sphericity) and the plot (subject lines,
+means and CIs) all use the subjects with every measure, and the caption
+states how many they are. Only \verb{$descriptives} use every observed value.}
 
-\item{times}{Optional labels for the measures on the plot x axis, one per
-measure in order (for example \code{0:4} months); the axis is then titled
-"Time". Only the plot changes.}
+\item{times}{Optional times of the measures, one per measure in order (for
+example \code{c(0, 2, 3, 5, 8)} months); the plot x axis is then titled
+"Time". Numeric \code{times} give a numeric axis, the measures placed at
+their times (unequal spacing kept); character \code{times} only relabel the
+measures. Only the plot changes.}
 
 \item{xlab, ylab, legendtitle}{Optional plot labels for the x axis, the y
 axis and the legend of the \code{between} groups. Left out, the defaults are
@@ -80,6 +91,10 @@ measures) and \code{p.gg}, \code{p.hf}, the p-values with both df multiplied by
 epsilon (Huynh-Feldt epsilon capped at 1), as \code{anova.mlm(test = "Spherical")}. The mixed ANOVA rows carry the same columns for the within
 term and the interaction (epsilon from the pooled within-group covariance;
 \code{NA} for the between term).
+
+After a Friedman test, \verb{$effect_size} is Kendall's W
+\eqn{= \chi^2_F / (n(k - 1))}, labelled negligible (< 0.1), small
+(0.1 to < 0.3), moderate (0.3 to < 0.5) or large (>= 0.5).
 }
 \description{
 Run a repeated-measures workflow from wide data
@@ -88,15 +103,16 @@ Run a repeated-measures workflow from wide data
 Rank post hoc tests. Each subject's \eqn{k} measures are ranked (ties get
 mid-ranks); \eqn{R_j} is the rank sum and \eqn{\bar R_j = R_j / n} the mean
 rank of condition \eqn{j} over the \eqn{n} complete subjects. \code{estimate} is
-\eqn{\bar R_j - \bar R_i} (group2 minus group1).
+\eqn{\bar R_i - \bar R_j} (group1 minus group2; the \code{"t"} and \code{"wilcoxon"}
+statistics also take group1 minus group2).
 
-Nemenyi (1963): \deqn{q_{ij} = \sqrt{2}\,\frac{\bar R_j - \bar R_i}{\sqrt{k(k+1)/(6n)}},}
+Nemenyi (1963): \deqn{q_{ij} = \sqrt{2}\,\frac{\bar R_i - \bar R_j}{\sqrt{k(k+1)/(6n)}},}
 with p from the studentized range with \eqn{k} means and infinite df
 (single step, \code{p.adj = p}). The variance is the untied one, so with many
 within-subject ties the test is conservative.
 
 Conover (1999): with \eqn{A = \sum r^2} over all ranks,
-\deqn{t_{ij} = \frac{R_j - R_i}{\sqrt{2 (n A - \sum_j R_j^2) / ((n-1)(k-1))}},}
+\deqn{t_{ij} = \frac{R_i - R_j}{\sqrt{2 (n A - \sum_j R_j^2) / ((n-1)(k-1))}},}
 referred to a t distribution with \eqn{(n-1)(k-1)} df, then adjusted by
 \code{p.adjust.method}. \eqn{A} is computed from the observed ranks, which
 corrects for ties.

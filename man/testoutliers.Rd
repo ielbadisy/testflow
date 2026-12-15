@@ -18,9 +18,12 @@ testoutliers(
 
 \item{data}{A data frame.}
 
-\item{group}{Optional grouping column.}
+\item{group}{Optional grouping column. IQR fences (and Mahalanobis
+distances) are then computed within each group.}
 
-\item{method}{Outlier method.}
+\item{method}{\code{"iqr"} (default, Tukey fences per variable),
+\code{"mahalanobis"} (multivariate distance, needs two or more variables) or
+\code{"both"}.}
 
 \item{plot}{Logical; include a ggplot object.}
 
@@ -35,4 +38,23 @@ and report text. This is a screening workflow, not a single hypothesis test.
 }
 \description{
 Detect numeric outliers
+}
+\details{
+A value is an IQR outlier when it lies below \eqn{Q_1 - 1.5\,IQR} or above
+\eqn{Q_3 + 1.5\,IQR} (extreme beyond \eqn{3\,IQR}); a row is a Mahalanobis
+outlier when its squared distance from the mean exceeds the 0.975
+quantile of \eqn{\chi^2_p}, with \eqn{p} variables. With \code{group}, quartiles,
+means and covariances are those of the row's group.
+
+The \code{row} column of \verb{$alternative_tests$iqr} and
+\verb{$alternative_tests$mahalanobis} is the row number in \code{data}, so flags
+map back to the data (grouped or not). The primary result
+(\verb{$primary_test$statistic}, printed as "flagged rows") counts distinct
+rows flagged by any of the chosen methods; \verb{$primary_test$values} is the
+number of flagged IQR values (a row can be flagged on several variables)
+and \verb{$primary_test$mahalanobis} the number of Mahalanobis-flagged rows.
+
+Warnings are given only when the screen is limited: Mahalanobis
+requested with a single variable, or a group with fewer than four values
+(quartiles then rest on too few points).
 }

@@ -11,12 +11,14 @@ testsurvival(
   plot = TRUE,
   na.rm = TRUE,
   risktable = TRUE,
-  times = NULL
+  times = NULL,
+  rho = 0,
+  alternative = c("two.sided", "greater", "less")
 )
 }
 \arguments{
 \item{formula}{A formula such as \code{Surv(time, status) ~ group}, with a
-two-level grouping factor.}
+grouping factor of two or more levels.}
 
 \item{data}{A data frame.}
 
@@ -31,6 +33,17 @@ group are printed under the curves at the x-axis breaks.}
 
 \item{times}{Optional x-axis break times (and risk-table times). Default
 \code{NULL} uses pretty breaks over the follow-up.}
+
+\item{rho}{Fleming-Harrington weight exponent passed to
+\code{\link[survival:survdiff]{survival::survdiff()}}: each event time is weighted by
+\eqn{\hat S(t-)^\rho}. \code{0} (default) gives the log-rank test, \code{1} the
+Peto-Peto modification of the Gehan-Wilcoxon test, which gives more
+weight to early differences.}
+
+\item{alternative}{\code{"two.sided"} (default), \code{"greater"} or \code{"less"}. A
+one-sided test is available for two groups only: \code{"greater"} states that
+the second level has the higher hazard (hazard ratio second vs first
+level above 1), \code{"less"} that it has the lower hazard.}
 }
 \value{
 A \code{testflow} object with class \code{testflow_survival}. The object is
@@ -42,16 +55,27 @@ log-rank p-value is in \verb{$primary_test$p.value} (there is no top-level
 \verb{$p_value}). The hazard ratio, with its 95\% Wald CI (\code{conf.low},
 \code{conf.high}), is in \verb{$effect_size}; its name states the comparison, for
 example "Hazard ratio (F vs M)", where the second factor level is compared
-to the first (reference) level. Relevel the factor to change the reference.
-The Cox model table is in \verb{$alternative_tests$cox}.
+to the first (reference) level. With more than two groups there is one
+row per level against the reference. Relevel the factor to change the
+reference. The Cox model table is in \verb{$alternative_tests$cox}.
 }
 \description{
 Kaplan-Meier and log-rank survival workflow
 }
 \details{
-For groups A and B, the log-rank test compares observed to expected
+For \eqn{k} groups, the log-rank test compares observed to expected
 events under the null of equal survival distributions:
-\deqn{\chi^2 = \sum_{g \in \{A,B\}} \frac{(O_g - E_g)^2}{V_g} \sim \chi^2_1}
+\deqn{\chi^2 = (O - E)^\top V^{-} (O - E) \sim \chi^2_{k-1}}
+With two groups this is \eqn{\chi^2 = z^2}, with
+\eqn{z = (O_2 - E_2)/\sqrt{V_{22}}} for the second level; the signed
+\eqn{z} is stored in \verb{$primary_test$z} and gives the one-sided p-value
+when \code{alternative} is \code{"greater"} (\eqn{P(Z > z)}) or \code{"less"}
+(\eqn{P(Z < z)}). A one-sided test prints the signed \eqn{z}; a two-sided
+test prints \eqn{\chi^2_{k-1}}.
+
+With \code{rho > 0} the observed and expected counts at each event time are
+weighted by \eqn{\hat S(t-)^\rho} (Kaplan-Meier of the pooled sample), the
+\eqn{G^\rho} family of Harrington & Fleming (1982).
 
 The companion effect size is the hazard ratio from a univariate Cox model
 on the same grouping factor, \eqn{HR = e^{\hat\beta}}, reported with its
@@ -67,4 +91,7 @@ observations. \emph{Journal of the American Statistical Association}.
 Mantel N. Evaluation of survival data and two new rank order statistics
 arising in its consideration. \emph{Cancer Chemotherapy Reports}.
 1966;50(3):163-170.
+
+Harrington DP, Fleming TR. A class of rank test procedures for censored
+survival data. \emph{Biometrika}. 1982;69(3):553-566.
 }

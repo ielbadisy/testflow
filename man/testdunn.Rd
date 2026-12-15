@@ -4,7 +4,15 @@
 \alias{testdunn}
 \title{Dunn's test for pairwise comparisons after a Kruskal-Wallis test}
 \usage{
-testdunn(formula, data, group = NULL, p.adjust.method = "BH", na.rm = TRUE)
+testdunn(
+  formula,
+  data,
+  group = NULL,
+  p.adjust.method = "BH",
+  alpha = 0.05,
+  plot = TRUE,
+  na.rm = TRUE
+)
 }
 \arguments{
 \item{formula}{A formula such as \code{outcome ~ group}, or a data frame when using data-first style.}
@@ -15,13 +23,23 @@ testdunn(formula, data, group = NULL, p.adjust.method = "BH", na.rm = TRUE)
 
 \item{p.adjust.method}{Multiplicity adjustment passed to \code{\link[stats:p.adjust]{stats::p.adjust()}}.}
 
+\item{alpha}{Significance level (highlighting in the plot, wording of the report).}
+
+\item{plot}{Logical; include a ggplot object (one row per pair, the mean
+rank difference, vermillion when the adjusted p is below \code{alpha}).}
+
 \item{na.rm}{Logical; remove missing values.}
 }
 \value{
-A table with one row per pair: \code{group1}, \code{group2}, \code{estimate}
-(mean rank of \code{group2} minus mean rank of \code{group1}), \code{statistic} (z),
-\code{conf.low}, \code{conf.high} (both \code{NA}), \code{p} (two-sided), \code{p.adj} and
-\code{p.adjust.method}.
+A \code{testflow} object with class \code{testflow_dunn} (also
+\code{testflow_groups}), printed, plotted and reported like \code{\link[=testgroups]{testgroups()}}.
+\verb{$primary_test} is the Kruskal-Wallis test whose pooled ranks the pairs
+use, \verb{$effect_size} its rank eta and epsilon squared, and
+\verb{$posthoc$table} the Dunn table with one row per pair: \code{group1},
+\code{group2}, \code{estimate} (mean rank of \code{group1} minus mean rank of
+\code{group2}), \code{statistic} (z), \code{conf.low}, \code{conf.high} (both \code{NA}), \code{p}
+(two-sided), \code{p.adj} and \code{p.adjust.method}. Earlier versions
+returned that table alone; use \code{testdunn(...)$posthoc$table}.
 }
 \description{
 Pairwise z tests on mean ranks computed from the ranks pooled over all
@@ -30,7 +48,8 @@ pairwise Wilcoxon rank-sum tests, each pair is not re-ranked, so the tests
 use the same ranks as the Kruskal-Wallis test.
 }
 \examples{
-testdunn(len ~ supp, data = transform(ToothGrowth, supp = interaction(supp, dose)))
+x <- testdunn(len ~ supp, data = transform(ToothGrowth, supp = interaction(supp, dose)))
+x$posthoc$table
 }
 \references{
 Dunn, O. J. (1964). Multiple comparisons using rank sums.

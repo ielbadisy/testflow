@@ -7,6 +7,7 @@
 testtrend(
   formula,
   data,
+  exposure = NULL,
   scores = NULL,
   outcome_scores = NULL,
   alpha = 0.05,
@@ -15,10 +16,13 @@ testtrend(
 )
 }
 \arguments{
-\item{formula}{\code{outcome ~ exposure}. The exposure levels are taken in
-factor order (or numeric order).}
+\item{formula}{\code{outcome ~ exposure}, or a data frame when using data-first
+style (\code{testtrend(data, outcome, exposure)}). The exposure levels are
+taken in factor order (or numeric order).}
 
-\item{data}{A data frame.}
+\item{data}{A data frame, or the outcome column when using data-first style.}
+
+\item{exposure}{Ordered exposure column. Optional when using formula style.}
 
 \item{scores}{Numeric scores for the exposure levels. Default \code{NULL} uses
 the values of a numeric exposure, otherwise \verb{1, 2, ..., k}.}
@@ -34,7 +38,8 @@ outcome). Default \code{NULL} uses numeric values or \verb{1, 2, ...}.}
 }
 \value{
 A \code{testflow} object with class \code{testflow_trend}. \verb{$primary_test}
-holds the trend chi-square (\code{statistic}, \code{parameter} = 1, \code{p.value}) and
+holds the trend chi-square (\code{statistic}, \code{parameter} = 1, \code{p.value};
+printed as chi-square(1) for both outcome types) and
 \code{estimate}, the Pearson correlation \eqn{r} between the scores (its sign
 gives the direction). \verb{$alternative_tests$trend_table} lists the trend,
 the departure from linear trend (\code{k - 2} df) and the overall Pearson
@@ -55,6 +60,7 @@ statistic is \eqn{(n - 1) r^2} (as \code{coin::lbl_test()}), both on 1 df.
 \examples{
 d <- data.frame(dose = rep(1:4, each = 40), y = rbinom(160, 1, rep(c(.1, .2, .3, .4), each = 40)))
 testtrend(y ~ dose, d, plot = FALSE)
+testtrend(d, y, dose, plot = FALSE)
 }
 \references{
 Armitage P. Tests for linear trends in proportions and frequencies.

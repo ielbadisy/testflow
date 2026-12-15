@@ -11,7 +11,7 @@ testroc(
   alpha = 0.05,
   plot = TRUE,
   na.rm = TRUE,
-  method = c("hanley", "delong"),
+  method = c("delong", "hanley"),
   B = 0,
   seed = NULL
 )
@@ -31,9 +31,10 @@ second level is treated as the positive class).}
 
 \item{na.rm}{Logical; remove missing values.}
 
-\item{method}{Standard-error method for the AUC: \code{"hanley"} (default,
-Hanley & McNeil 1982 closed form) or \code{"delong"} (DeLong, DeLong &
-Clarke-Pearson 1988 nonparametric structural-components variance).}
+\item{method}{Standard-error method for the AUC: \code{"delong"} (default,
+DeLong, DeLong & Clarke-Pearson 1988 nonparametric structural-components
+variance, as in \code{\link[=testroccompare]{testroccompare()}}) or \code{"hanley"} (Hanley & McNeil 1982
+closed form). The default was \code{"hanley"} up to testflow 1.2.1.}
 
 \item{B}{Number of bootstrap resamples for a percentile CI of the
 Youden-optimal threshold. Default \code{0} (no bootstrap). When \code{B > 0},
@@ -60,21 +61,25 @@ randomly chosen negative-class observation, and is computed from the
 Mann-Whitney U statistic:
 \deqn{AUC = \frac{U}{n_1 n_0}}
 
-By default (\code{method = "hanley"}) the standard error uses the closed-form
+With \code{method = "hanley"} the standard error uses the closed-form
 Hanley & McNeil (1982) formula, which assumes exponential-type score
 distributions. It is NOT DeLong's method and gives numerically different
-(usually similar) intervals:
+(usually similar) intervals. At AUC = 0.5 it equals the null variance of
+the Wilcoxon statistic, so its z test is calibrated for identical class
+distributions rather than for AUC = 0.5 with unequal spreads, where it
+rejects too often; this is why DeLong is the default:
 \deqn{SE(AUC) = \sqrt{\frac{AUC(1-AUC)+(n_1-1)(Q_1-AUC^2)+(n_0-1)(Q_2-AUC^2)}{n_1 n_0}}}
 \deqn{Q_1 = \frac{AUC}{2-AUC}, \qquad Q_2 = \frac{2AUC^2}{1+AUC}}
 
-With \code{method = "delong"} the variance is the DeLong et al. (1988)
+With \code{method = "delong"} (default) the variance is the DeLong et al. (1988)
 nonparametric estimator \eqn{Var(AUC) = S_{10}/n_1 + S_{01}/n_0}, where
 \eqn{S_{10}} and \eqn{S_{01}} are the sample variances of the
 structural components \eqn{V_{10}(x_i) = n_0^{-1}\sum_j \psi(x_i, y_j)}
 and \eqn{V_{01}(y_j) = n_1^{-1}\sum_i \psi(x_i, y_j)}, with
 \eqn{\psi = 1} if \eqn{x > y}, \eqn{1/2} if tied, 0 otherwise. This
 matches the SE used by \code{pROC::ci.auc(method = "delong")}. In both cases
-the confidence interval is the Wald interval \eqn{AUC \pm z\,SE}.
+the confidence interval is the Wald interval \eqn{AUC \pm z\,SE},
+truncated to \eqn{[0, 1]}.
 
 The Youden's J statistic identifies the threshold maximizing
 \eqn{J = Sensitivity + Specificity - 1}.

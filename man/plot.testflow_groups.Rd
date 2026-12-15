@@ -16,8 +16,9 @@
 \item{...}{Passed to \code{\link[=plot.testflow]{plot.testflow()}} (\code{title}, \code{subtitle}, \code{caption}).}
 
 \item{type}{\code{"data"} (default) draws the stored plot; \code{"posthoc"} draws the
-post hoc table, one row per pair (group2 minus group1): the estimate with
-its simultaneous 95\% CI where the method gives one (Tukey, Games-Howell),
+post hoc table, one row per pair (group1 minus group2): the estimate with
+its simultaneous 95\% CI where the method gives one (Tukey, Games-Howell)
+or its per-comparison CI (pairwise Welch t and Wilcoxon rank-sum tests),
 the estimate alone for the rank tests (mean rank difference, or the
 Hodges-Lehmann shift for DSCF), or the adjusted p-value on a log scale
 when the method gives no estimate. Pairs with adjusted p below \code{alpha}

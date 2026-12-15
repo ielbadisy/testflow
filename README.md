@@ -63,9 +63,9 @@ res
 #> * Independence of observations: assumed: Assumed from study design.
 #> * Normality: sbp_3m (female): acceptable: Approximate normality looks reasonable. (method=Shapiro-Wilk; statistic=0.99; p = .913)
 #> * Normality: sbp_3m (male): acceptable: Approximate normality looks reasonable. (method=Shapiro-Wilk; statistic=0.98; p = .233)
-#> * Variance homogeneity: acceptable: Variance homogeneity looks reasonable. (method=Levene test; statistic=1.57)
+#> * Variance homogeneity: acceptable: Variance homogeneity looks reasonable. (method=Levene test; statistic=1.57; p = .211)
 #> * Extreme outliers: warning: 4 potential outlier(s) flagged by IQR. (IQR rule, n = 4)
-#> * Variance ratio check: acceptable: Variance ratio looks reasonable. (method=F-test (var.test); statistic=1.27)
+#> * Variance ratio check: acceptable: Variance ratio looks reasonable. (method=F-test (var.test); statistic=1.27; p = .271)
 #> 
 #> Recommended test
 #> Welch t-test
@@ -80,19 +80,19 @@ res
 #> Hedges' g: -0.28 [-0.58, 0.01], small
 #> 
 #> Report
-#> The two independent groups workflow for sbp_3m did not show a statistically significant result using Welch t-test, t(177.95) = -1.93, p = .056. The 95% confidence interval was [-11.18, 0.13]. The effect size was small (Cohen's d = -0.29). H0: the population mean of sbp_3m is equal across levels of sex.
+#> The two independent groups workflow for sbp_3m did not show a statistically significant result using Welch t-test, t(177.95) = -1.93, p = .056. The 95% confidence interval was [-11.18, 0.13]. The effect size was small (Cohen's d = -0.29, 95% CI [-0.58, 0.01]). H0: the population mean of sbp_3m is equal across levels of sex.
 ```
 
 ``` r
 report(res)
-#> [1] "The two independent groups workflow for sbp_3m did not show a statistically significant result using Welch t-test, t(177.95) = -1.93, p = .056. The 95% confidence interval was [-11.18, 0.13]. The effect size was small (Cohen's d = -0.29). H0: the population mean of sbp_3m is equal across levels of sex."
+#> [1] "The two independent groups workflow for sbp_3m did not show a statistically significant result using Welch t-test, t(177.95) = -1.93, p = .056. The 95% confidence interval was [-11.18, 0.13]. The effect size was small (Cohen's d = -0.29, 95% CI [-0.58, 0.01]). H0: the population mean of sbp_3m is equal across levels of sex."
 as.data.frame(res)
 #>     workflow                 design outcome group recommended_test
 #> 1 two_groups two independent groups  sbp_3m   sex     Welch t-test
 #>                                                    null_hypothesis statistic
 #> 1 H0: the population mean of sbp_3m is equal across levels of sex. -1.926842
-#>         df          p  conf.low conf.high effect_size effect_size_name
-#> 1 177.9537 0.05559235 -11.17773 0.1333862  -0.2856167        Cohen's d
+#>         df df2          p  conf.low conf.high effect_size effect_size_name
+#> 1 177.9537  NA 0.05559235 -11.17773 0.1333862  -0.2856167        Cohen's d
 #>   effect_size_magnitude
 #> 1                 small
 #>                                                   decision
@@ -154,8 +154,8 @@ as.data.frame(paired)
 #> 1   paired paired measurements sbp_3m - sbp_baseline  <NA>    Paired t-test
 #>                                                    null_hypothesis statistic
 #> 1 H0: the mean paired difference (sbp_3m - sbp_baseline) equals 0. -9.203747
-#>    df           p  conf.low conf.high effect_size effect_size_name
-#> 1 179 9.04155e-17 -9.526312 -6.162577  -0.6860068       Cohen's dz
+#>    df df2           p  conf.low conf.high effect_size effect_size_name
+#> 1 179  NA 9.04155e-17 -9.526312 -6.162577  -0.6860068       Cohen's dz
 #>   effect_size_magnitude                                             decision
 #> 1              moderate Statistically significant at the chosen alpha level.
 ```
@@ -285,6 +285,9 @@ samplesizecontinuous()
 samplesizebinary()
 samplesizesurvival()
 samplesizeordinal()
+samplesizemultinomial()
+samplesizekappa()
+samplesizeicc()
 samplesizebioequivalence()
 powerbioequivalence()
 samplesizeprecision()

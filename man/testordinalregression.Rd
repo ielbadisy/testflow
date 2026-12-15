@@ -13,7 +13,8 @@ testordinalregression(
   na.rm = TRUE,
   units = NULL,
   labels = NULL,
-  unitlabels = NULL
+  unitlabels = NULL,
+  term = NULL
 )
 }
 \arguments{
@@ -24,8 +25,11 @@ in its factor level order (lowest first).}
 
 \item{potest}{Proportional odds check: \code{"brant"} (default; Brant Wald
 test, omnibus and per coefficient) or \code{"lr"} (likelihood-ratio test of
-the proportional odds model against the multinomial logit, which
-relaxes every slope).}
+the proportional odds model against the non-proportional cumulative
+logit, which lets every slope vary across cut-points; the first model
+is nested in the second, so the statistic is chi-square on
+\eqn{(J - 2)K} df). Before 1.3.0 \code{"lr"} compared against the
+multinomial logit, in which the proportional odds model is not nested.}
 
 \item{alpha}{Significance level.}
 
@@ -38,16 +42,25 @@ predictors, for example \code{c(age = 10)} to plot the odds ratio per 10
 years, \eqn{e^{10\beta}}. Only the plot changes; tables stay per unit.}
 
 \item{labels, unitlabels}{Optional plot labels, see
-\code{\link[=testlogisticregression]{testlogisticregression()}}.}
+\code{\link[=testlogisticregression]{testlogisticregression()}}. An interaction coefficient is scaled by
+the product of the units of its components.}
+
+\item{term}{Optional character vector of term labels naming the
+coefficient(s) of the question; their likelihood-ratio test becomes the
+primary result and the omnibus test moves to
+\verb{$alternative_tests$omnibus}. See \code{\link[=testlogisticregression]{testlogisticregression()}}. Default
+\code{NULL} keeps the omnibus test.}
 }
 \value{
 A \code{testflow} object with class \code{testflow_ordinal_regression}.
-\verb{$primary_test} is the LR test of all slopes (\code{statistic}, \code{parameter},
+\verb{$primary_test} is the LR test of all slopes (or of \code{term}) (\code{statistic}, \code{parameter},
 \code{p.value}). \verb{$alternative_tests} has \code{coefficients} (log odds, Wald
 SE, z, p, CI), \code{odds_ratios} (\code{odds_ratio}, \code{conf.low}, \code{conf.high}),
 \code{thresholds} (cut-points \eqn{\zeta_j}) and \code{proportional_odds} (Brant
-rows \code{Omnibus} and one per coefficient, or the LR row). \verb{$effect_size}
-is McFadden's pseudo \eqn{R^2}; the fit is in \verb{$model}.
+rows \code{Omnibus} and one per coefficient, or the LR row) and \code{terms} (LR
+test of each term). \verb{$effect_size} is McFadden's pseudo \eqn{R^2},
+with no magnitude label (see \code{\link[=testlogisticregression]{testlogisticregression()}}); the fit is in
+\verb{$model}.
 }
 \description{
 Fits a cumulative-logit proportional odds model with \code{MASS::polr()},
@@ -64,6 +77,12 @@ Brant test compares the slopes of the \eqn{J - 1} binary logits
 \code{brant::brant()}; the omnibus row can differ slightly because brant
 copies the upper covariance blocks below the diagonal without
 transposing them, while this function keeps the matrix symmetric.
+
+\code{potest = "lr"} fits the non-proportional cumulative logit
+\eqn{\mathrm{logit}\,P(Y \le j) = \zeta_j - x^\top\beta_j} by maximum
+likelihood (the same model as \code{VGAM::vglm(family = cumulative(parallel = FALSE))}) and compares it with the proportional odds fit. The fitted
+cumulative probabilities of that model can cross; the test is then not
+available and the check says so.
 }
 \examples{
 if (requireNamespace("MASS", quietly = TRUE)) {

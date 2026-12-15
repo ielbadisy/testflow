@@ -15,7 +15,8 @@ testproportion(
   weights = NULL,
   cluster = NULL,
   strata = NULL,
-  exact = c("minlike", "central")
+  exact = c("minlike", "central"),
+  alternative = c("two.sided", "less", "greater")
 )
 }
 \arguments{
@@ -37,8 +38,10 @@ testproportion(
 complex survey design: sampling weights, primary sampling units and
 strata. When any is given, the primary test becomes design-based (via the
 \code{survey} package): the weighted proportion, its linearisation SE, a
-t test of \eqn{H_0: \pi = p} as in \code{survey::svyttest()}, and a
-logit CI from \code{survey::svyciprop()}. The design effect is reported. The
+t test of \eqn{H_0: \pi = p} on \code{survey::degf(design)} df (printed
+as "t(df) = ..."), and a logit CI from \code{survey::svyciprop()} with the
+same df. The design effect is reported, and the plot shows weighted
+proportions with the design-based CI. The
 unweighted exact and approximate tests stay in \code{alternative_tests}.
 Default \code{NULL} keeps the simple random sample analysis.}
 
@@ -47,7 +50,13 @@ Default \code{NULL} keeps the simple random sample analysis.}
 outcomes no more likely than the observed one; \code{"central"} doubles the
 smaller tail, \eqn{\min(1, 2\min\{P(X \le x), P(X \ge x)\})}, which
 matches the Clopper-Pearson interval (the p-value is below \code{alpha}
-exactly when the interval excludes \code{p}).}
+exactly when the interval excludes \code{p}). Used only when \code{alternative}
+is \code{"two.sided"}.}
+
+\item{alternative}{\code{"two.sided"} (default), \code{"less"} or \code{"greater"}
+(true proportion above \code{p}). Passed to \code{stats::binom.test()} and
+\code{stats::prop.test()}; the design-based test uses the matching t tail
+and a one-sided logit bound. The stated null is one-sided too.}
 }
 \value{
 A \code{testflow} object with class \code{testflow_proportion}. The object is

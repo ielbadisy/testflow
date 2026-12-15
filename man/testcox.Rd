@@ -13,7 +13,8 @@ testcox(
   units = NULL,
   crude = FALSE,
   labels = NULL,
-  unitlabels = NULL
+  unitlabels = NULL,
+  term = NULL
 )
 }
 \arguments{
@@ -41,6 +42,15 @@ grey under the adjusted one. The crude table is stored in
 
 \item{labels, unitlabels}{Optional plot labels, see
 \code{\link[=testlogisticregression]{testlogisticregression()}}.}
+
+\item{term}{Optional character vector naming the model term(s) of the
+question, as in the formula (for example \code{"fin"}). The joint Wald test
+of their coefficients then becomes the primary result, with the
+likelihood-ratio test of dropping them in \verb{$alternative_tests$term_lr}
+and the omnibus likelihood-ratio test of all predictors in
+\verb{$alternative_tests$omnibus}. For a term with a single coefficient the
+effect size is its hazard ratio with Wald CI. Default \code{NULL} keeps the
+omnibus test as the primary result.}
 }
 \value{
 A \code{testflow} object with class \code{testflow_cox}. The object is a
@@ -63,6 +73,13 @@ Coefficients are reported as hazard ratios \eqn{HR_j = e^{\beta_j}}. The
 overall model test is the likelihood-ratio test against the model with no
 predictors, on \eqn{p} degrees of freedom (or more, for multi-level
 factor terms).
+
+With \code{term}, the primary result is the Wald test of the \eqn{q}
+coefficients \eqn{\hat\beta_T} of the named term(s),
+\eqn{W = \hat\beta_T^\top \hat V_T^{-1} \hat\beta_T \sim \chi^2_q},
+the usual test when a trial or study asks about one exposure adjusted for
+the others. The likelihood-ratio test compares the model with the model
+refitted without the term(s), on the same rows.
 
 The proportional-hazards assumption is checked via the correlation
 between scaled Schoenfeld residuals and time (Grambsch & Therneau, 1994);

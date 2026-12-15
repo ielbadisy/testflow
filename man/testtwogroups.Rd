@@ -22,7 +22,10 @@ testtwogroups(
 
 \item{group}{Two-level grouping column. Optional when using formula style.}
 
-\item{alternative}{Alternative hypothesis.}
+\item{alternative}{Alternative hypothesis, for the first factor level
+against the second: \code{"greater"} means larger values in the first level.
+With a one-sided alternative the stated null is one-sided too, for
+example "H0: mean(a) <= mean(b)" or "theta <= 0.5".}
 
 \item{alpha}{Significance level.}
 
@@ -70,7 +73,9 @@ sample and \eqn{R^{(i)}}{Ri} within group i, the variance of the estimate is
 The statistic is compared with a t distribution with Satterthwaite degrees
 of freedom, and the confidence interval for theta uses the same t quantile,
 cut at 0 and 1. The result is \code{NA} when the two groups do not overlap at
-all, because the variance estimate is then 0.
+all, because the variance estimate is then 0. Its stored plot shows the
+data with the group medians and gives theta with its CI in the subtitle,
+not group means.
 }
 \references{
 Brunner E, Munzel U (2000). The nonparametric Behrens-Fisher

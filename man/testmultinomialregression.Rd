@@ -12,7 +12,8 @@ testmultinomialregression(
   na.rm = TRUE,
   units = NULL,
   labels = NULL,
-  unitlabels = NULL
+  unitlabels = NULL,
+  term = NULL
 )
 }
 \arguments{
@@ -32,18 +33,28 @@ predictors (see \code{\link[=testordinalregression]{testordinalregression()}}).}
 
 \item{labels, unitlabels}{Optional plot labels, see
 \code{\link[=testlogisticregression]{testlogisticregression()}}.}
+
+\item{term}{Optional character vector of term labels naming the
+coefficient(s) of the question; their likelihood-ratio test becomes the
+primary result and the omnibus test moves to
+\verb{$alternative_tests$omnibus}. See \code{\link[=testlogisticregression]{testlogisticregression()}}. Default
+\code{NULL} keeps the omnibus test.}
 }
 \value{
 A \code{testflow} object with class \code{testflow_multinomial_regression}.
-\verb{$primary_test} is the LR test of all slopes. \verb{$alternative_tests} has
-\code{coefficients} (log scale, one row per \code{y.level} and \code{term}, Wald SE,
-z, p, CI) and \code{relative_risk_ratios} (\code{rrr}, \code{conf.low}, \code{conf.high}).
-\verb{$effect_size} is McFadden's pseudo \eqn{R^2}; the fit is in \verb{$model}.
+\verb{$primary_test} is the LR test of all slopes (or of \code{term}).
+\verb{$alternative_tests} has \code{coefficients} (log scale, one row per
+\code{y.level} and \code{term}, Wald SE, z, p, CI), \code{relative_risk_ratios}
+(\code{rrr}, \code{conf.low}, \code{conf.high}) and \code{terms}, the LR test of each term
+against the model without it, on \eqn{(J - 1)} df per coefficient (all
+baseline-category slopes of the term at once). \verb{$effect_size} is
+McFadden's pseudo \eqn{R^2}, with no magnitude label; the fit is in
+\verb{$model}.
 }
 \description{
 Fits a baseline-category logit model with \code{nnet::multinom()} and reports
-relative risk ratios with Wald intervals and the likelihood-ratio test
-against the null model.
+relative risk ratios with Wald intervals, the likelihood-ratio test
+against the null model and one likelihood-ratio test per predictor.
 }
 \details{
 For each non-baseline category \eqn{j},

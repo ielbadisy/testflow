@@ -12,7 +12,8 @@ testlogisticregression(
   na.rm = TRUE,
   units = NULL,
   labels = NULL,
-  unitlabels = NULL
+  unitlabels = NULL,
+  term = NULL
 )
 }
 \arguments{
@@ -29,7 +30,10 @@ testlogisticregression(
 
 \item{units}{Optional named numeric vector of plotting units for numeric
 predictors, for example \code{c(age = 10)} to plot the odds ratio per 10
-years. Only the plot changes; tables stay per unit.}
+years. Only the plot changes; tables stay per unit. An interaction
+coefficient is scaled by the product of the units of its numeric
+components (per 5 x per 5 = 25 product units), so its ratio of odds
+ratios matches the "(per 5) x (per 5)" label.}
 
 \item{labels}{Optional named character vector of plot labels. A name that
 is a coefficient (for example \code{"smokeYes"}) replaces that whole label; a
@@ -41,14 +45,27 @@ Default \code{NULL} keeps the column names.}
 \item{unitlabels}{Optional named character vector of unit words for numeric
 predictors, for example \code{c(age = "years")} to label the term
 "age (per 10 years)" with \code{units = c(age = 10)}. Only the plot changes.}
+
+\item{term}{Optional character vector of term labels as written in the
+formula (for example \code{"sex"} or \code{"neuroticism:extraversion"}; the order
+of the variables in an interaction does not matter) naming the
+coefficient(s) of the question. Their likelihood-ratio test, the model against the
+same model without these terms on the same rows, becomes
+\verb{$primary_test}, and the omnibus test of all terms moves to
+\verb{$alternative_tests$omnibus}. Default \code{NULL} keeps the omnibus test as
+the primary result. Dropping a main effect that stays inside an
+interaction gives a warning (the test then depends on the coding of the
+other variable).}
 }
 \value{
 A \code{testflow} object with class \code{testflow_logistic_regression}. The
 object is a list containing the cleaned data, descriptive statistics,
 multicollinearity/influential-point assumption checks, the likelihood-ratio
-test as the primary result with null hypothesis, the per-term coefficient
-tables on the log-odds and odds-ratio scale, McFadden's pseudo R squared as
-the effect size, optional \code{ggplot}, original call, and report text.
+test (of all terms, or of \code{term}) as the primary result with null
+hypothesis, the per-term coefficient tables on the log-odds and odds-ratio
+scale, the likelihood-ratio test of each term (\verb{$alternative_tests$terms},
+as \code{drop1(test = "LRT")}), McFadden's pseudo R squared as the effect size,
+optional \code{ggplot}, original call, and report text.
 }
 \description{
 Logistic regression workflow
@@ -68,8 +85,21 @@ intercept-only model, using each model's residual deviance
 
 McFadden's pseudo R squared:
 \deqn{R^2_{McFadden} = 1 - \frac{\log L_{model}}{\log L_{null}}}
+It has no magnitude label: McFadden values run much lower than
+\eqn{R^2} or eta squared (0.2 to 0.4 already indicates an excellent fit,
+McFadden 1979), so the eta-squared cut-offs do not apply.
+
+The coefficient tables give Wald z p values next to profile-likelihood
+intervals (broom), which can disagree near the alpha level; the
+likelihood-ratio p values of \verb{$alternative_tests$terms} agree with the
+profile intervals. Interaction terms are handled in the
+multicollinearity check as in \code{\link[=testlinearregression]{testlinearregression()}}.
 }
 \references{
+McFadden D. Quantitative methods for analysing travel behaviour of
+individuals. In: Hensher DA, Stopher PR (eds). \emph{Behavioural Travel
+Modelling}. Croom Helm; 1979:279-318.
+
 Hosmer DW, Lemeshow S, Sturdivant RX. \emph{Applied Logistic Regression} (3rd
 ed.). Wiley; 2013.
 }
