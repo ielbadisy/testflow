@@ -1056,13 +1056,13 @@ n_A = \frac{z_{1-\alpha/2}^2}{w^2}\left[p_1(1-p_1)+\frac{p_2(1-p_2)}{r}\right],
 the design effect \(DE=1+(m-1)\rho\) (equal cluster size \(m\), intracluster
 correlation \(\rho\)), or \(DE\approx1+((1+CV_m^2)m-1)\rho\) for unevenly
 sized clusters. `samplesizeadjustdropout()` exposes the dropout formula
-above directly and returns an integer. `samplesizeclusteradjust()` returns a
+above directly and returns a `sample_size` object (`n_total` holds the adjusted size). `samplesizeclusteradjust()` returns a
 `sample_size_cluster` object (design effect, size and clusters per arm,
 report, plot); `n_per_group` holds the adjusted size per arm.
 
 ```{r}
 samplesizeclusteradjust(100, m = 20, rho = 0.02)$n_per_group
-samplesizeadjustdropout(100, dropout = 0.15)
+samplesizeadjustdropout(100, dropout = 0.15)$n_total
 ```
 
 ## Summary of supported settings

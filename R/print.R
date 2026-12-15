@@ -67,6 +67,12 @@ print.testflow <- function(x, ...) {
       tf_blank()
     }
 
+    for (nm in names(meta$extra)) {
+      tf_section(nm)
+      tf_table(meta$extra[[nm]])
+      tf_blank()
+    }
+
     tf_section("Report")
     tf_line(report(x))
     invisible(x)
@@ -204,12 +210,17 @@ print.summary.testflow <- function(x, ...) {
     }
 
     print_summary_field("Decision", x$decision)
+    tg <- x$alternative_tests$targets
+    if (is.data.frame(tg)) for (i in seq_len(nrow(tg))) print_summary_field(
+      paste("Target", tolower(tg$metric[i])), paste0(format_stat(tg$estimate[i]), " vs ", format_stat(tg$target[i]),
+                                                    " (", tg$successes[i], "/", tg$trials[i], "), ", pstr(tg$p.value[i])))
 
     if (!is.null(meta$table_data) && nrow(meta$table_data) > 0) {
       tf_blank()
       tf_section(meta$table_label)
       tf_table(meta$table_data)
     }
+
 
     if (!is.null(x$report) && !is.na(x$report)) {
       tf_blank()

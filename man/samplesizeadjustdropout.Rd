@@ -7,13 +7,31 @@
 samplesizeadjustdropout(n, dropout = 0)
 }
 \arguments{
-\item{n}{Evaluability sample size.}
+\item{n}{Evaluable sample size: a number (or one number per group), or a
+\code{sample_size} object (e.g. from \code{\link[=samplesizecontinuous]{samplesizecontinuous()}} planned with
+\code{dropout = 0}) whose \code{n_per_group} is used, as in
+\code{\link[=samplesizeclusteradjust]{samplesizeclusteradjust()}}.}
 
-\item{dropout}{Dropout proportion.}
+\item{dropout}{Dropout proportion, in \verb{[0, 1)}.}
 }
 \value{
-The dropout-adjusted sample size.
+A \code{sample_size} object with the evaluable size (\code{n}), the
+dropout-adjusted size per group (\code{n_per_group}, also \code{n_adjusted}) and in
+total (\code{n_total}), the planning inputs and a report sentence. It has
+\code{print()}, \code{summary()}, \code{report()}, \code{as.data.frame()} and \code{plot()}
+methods. A \code{sample_size} input keeps its endpoint, objective, alpha and
+power. Earlier versions returned a bare integer, now \code{x$n_total}.
 }
 \description{
-Adjust a sample size for dropout
+Inflates an evaluable sample size so that, after the expected dropout, the
+evaluable size is still reached.
+}
+\details{
+\deqn{n_{recruit} = \left\lceil \frac{n_{eval}}{1 - d} \right\rceil}
+applied to each group.
+}
+\examples{
+samplesizeadjustdropout(100, dropout = 0.15)$n_total
+p <- samplesizecontinuous(delta = 2, sd = 6.9, power = 0.9)
+samplesizeadjustdropout(p, dropout = 0.1)
 }

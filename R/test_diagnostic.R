@@ -14,8 +14,10 @@
 #' @param se0,sp0 Optional target sensitivity and specificity (single values
 #'   in (0, 1)). Each gives a one-sided exact binomial test of
 #'   \eqn{H_0: Se \le se_0} (or \eqn{Sp \le sp_0}) against the target being
-#'   exceeded, stored in `$alternative_tests$targets` and added to the report.
-#'   Default `NULL` (no target test).
+#'   exceeded, stored in `$alternative_tests$targets` and shown by `print()`
+#'   (a "Target tests" block), `summary()` (one line per target) and
+#'   `report()` (a closing sentence). The primary result stays the accuracy
+#'   test. Default `NULL` (no target test).
 #' @return A `testflow` object with class `testflow_diagnostic`. The object
 #' is a list containing the cleaned data, categorical descriptives, the
 #' accuracy-vs-no-information-rate test as the primary result with null
@@ -123,7 +125,7 @@ testdiagnostic <- function(data, test, reference, alpha = 0.05, plot = TRUE, na.
   tg <- tg[lengths(tg) == 3]
   targets <- if (length(tg)) .map_dfr(names(tg), function(m) {
     v <- tg[[m]]; b <- stats::binom.test(v[2], v[3], p = v[1], alternative = "greater")
-    .bt(metric = m, estimate = v[2] / v[3], target = v[1], successes = v[2], trials = v[3], p.value = b$p.value,
+    .bt(metric = m, estimate = v[2] / v[3], target = v[1], successes = as.integer(v[2]), trials = as.integer(v[3]), p.value = b$p.value,
         conf.low = exact_ci(v[2], v[3])[1], conf.high = exact_ci(v[2], v[3])[2])
   })
   effect <- .bt(name = "Accuracy", estimate = accuracy, magnitude = NA_character_)

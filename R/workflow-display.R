@@ -68,7 +68,8 @@ workflow_display <- list(
   diagnostic = list(
     title = "Diagnostic Test Accuracy",
     outcome_label = "Test", group_label = "Reference",
-    table = "diagnostic_table", table_label = "Diagnostic accuracy"
+    table = "diagnostic_table", table_label = "Diagnostic accuracy",
+    extra = c(targets = "Target tests (one-sided exact binomial)")
   ),
   roc = list(
     title = "ROC Curve",
@@ -161,6 +162,8 @@ workflow_meta <- function(x) {
     outcome_label = outcome_label,
     group_label = group_label,
     table_data = table_data,
-    table_label = meta$table_label
+    table_label = meta$table_label,
+    # Further tables printed after the main one when present (e.g. diagnostic targets).
+    extra = Filter(is.data.frame, lapply(stats::setNames(names(meta$extra), meta$extra), function(f) x$alternative_tests[[f]]))
   )
 }

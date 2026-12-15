@@ -1230,13 +1230,55 @@ samplesizecorrelation <- function(r, r0 = 0, alpha = 0.05, power = 0.90, alterna
 
 #' Adjust a sample size for dropout
 #'
-#' @param n Evaluability sample size.
-#' @param dropout Dropout proportion.
-#' @return The dropout-adjusted sample size.
+#' Inflates an evaluable sample size so that, after the expected dropout, the
+#' evaluable size is still reached.
+#'
+#' @param n Evaluable sample size: a number (or one number per group), or a
+#'   `sample_size` object (e.g. from [samplesizecontinuous()] planned with
+#'   `dropout = 0`) whose `n_per_group` is used, as in
+#'   [samplesizeclusteradjust()].
+#' @param dropout Dropout proportion, in `[0, 1)`.
+#' @return A `sample_size` object with the evaluable size (`n`), the
+#'   dropout-adjusted size per group (`n_per_group`, also `n_adjusted`) and in
+#'   total (`n_total`), the planning inputs and a report sentence. It has
+#'   `print()`, `summary()`, `report()`, `as.data.frame()` and `plot()`
+#'   methods. A `sample_size` input keeps its endpoint, objective, alpha and
+#'   power. Earlier versions returned a bare integer, now `x$n_total`.
+#' @details
+#' \deqn{n_{recruit} = \left\lceil \frac{n_{eval}}{1 - d} \right\rceil}
+#' applied to each group.
+#' @examples
+#' samplesizeadjustdropout(100, dropout = 0.15)$n_total
+#' p <- samplesizecontinuous(delta = 2, sd = 6.9, power = 0.9)
+#' samplesizeadjustdropout(p, dropout = 0.1)
 #' @export
 samplesizeadjustdropout <- function(n, dropout = 0) {
+  base <- n
   sample_size_validate_dropout(dropout)
-  sample_size_round(n / (1 - dropout))
+  if (inherits(n, "sample_size")) {
+    n <- n$n_per_group
+    if (anyNA(n)) stop("The planning object has no sample size (e.g. survival without `survival_a`).", call. = FALSE)
+  } else {
+    for (v in n) sample_size_validate_positive(v, "n")
+    if (length(n) > 1 && is.null(names(n))) names(n) <- LETTERS[seq_along(n)]
+  }
+  ss <- inherits(base, "sample_size")
+  n_adj <- stats::setNames(sample_size_apply_dropout(n, dropout), names(n))
+  grp <- length(n_adj) > 1
+  x <- sample_size_result(
+    endpoint = if (ss) base$endpoint else "any", design = if (ss) base$design else "any",
+    objective = if (ss) base$objective else "superiority", method = "dropout inflation n / (1 - dropout)",
+    n = sum(n), n_adjusted = n_adj, n_per_group = n_adj,
+    assumptions = sample_size_assumptions(
+      paste0("Evaluable size: ", format_sample_count(n), "."),
+      paste0("Expected dropout: ", format(100 * dropout), "%.")),
+    report = paste0("Allowing for ", format(100 * dropout), "% dropout, the evaluable size of ",
+                    format_sample_count(sum(n)), " is inflated to ", format_sample_count(sum(n_adj)), " to recruit",
+                    if (grp) paste0(" (", format_sample_count(n_adj), ")"), "."),
+    plot_data = sample_size_plot_frame(names(n_adj) %||% "Required subjects", n, n_adj))
+  x$dropout <- dropout
+  x$alpha <- if (ss) base$alpha; x$power <- if (ss) base$power
+  x
 }
 
 #' Adjust an individually randomized sample size for cluster randomization
