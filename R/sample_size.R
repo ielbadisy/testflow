@@ -2056,7 +2056,8 @@ plot.sample_size <- function(x, type = c("both", "curve", "summary"), vary = NUL
                       "noncentral chi-square" = "Power curve: exact noncentral chi-square.",
                       "noncentral F" = "Power curve: exact noncentral F.",
                       "kappa" = "Power curve: design formula of the kappa test.",
-                      "icc" = "Power curve: normal approximation of the ICC F test."),
+                      "icc" = "Power curve: normal approximation of the ICC F test.",
+                      "auc" = "Power curve: z test of the AUC with the design variance."),
                     x = cd$n_label[1], y = "Power") +
       tftheme()
   }
