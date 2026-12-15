@@ -1,3 +1,20 @@
+# testflow 1.3.1
+
+## Breaking changes
+
+* `samplesizeadjustdropout()` returns a `sample_size` object (evaluable `n`, dropout-adjusted `n_per_group` and
+  `n_total`, inputs, report sentence, print/summary/plot/report methods) instead of a bare integer; the old value
+  is `x$n_total`. It accepts a planning object (its `n_per_group` is inflated), as `samplesizeclusteradjust()`
+  does, or one number per group.
+
+## Bug fixes
+
+* `testequivalence()` with one infinite bound (non-inferiority, e.g. `lower = -8, upper = Inf`) no longer lists
+  an empty "upper bound Inf" row of `NA`s: `$alternative_tests$one_sided`, `print()` and `summary()` keep only the
+  one-sided test that is run.
+* `testdiagnostic(se0 =, sp0 =)`: the target tests are now shown by `print()` (a "Target tests" block),
+  `summary()` (one line per target) and `report()`. The accuracy test stays the primary result.
+
 # testflow 1.3.0
 
 ## Breaking changes

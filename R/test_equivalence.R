@@ -33,7 +33,8 @@
 #' difference CI. Its `method` is "TOST, Welch t (difference in means)" (or
 #' Student t, or Wald z for proportions) for equivalence, and "One-sided
 #' Welch t (non-inferiority)" (or Student t, Wald z) when one bound is
-#' infinite, since only one one-sided test is then run. `$alternative_tests$one_sided` holds both one-sided tests.
+#' infinite, since only one one-sided test is then run. `$alternative_tests$one_sided` holds the
+#' one-sided tests run: both for equivalence, only the finite-bound test for non-inferiority.
 #' @details
 #' With estimated difference \eqn{\hat\Delta} and standard error \eqn{SE},
 #' the two one-sided tests are
@@ -143,13 +144,15 @@ testequivalence <- function(formula, data, lower, upper, type = c("auto", "means
   } else {
     paste0("H0: the difference (", diff_lab, ") is at least ", format_stat(upper), " (inferior).")
   }
+  # Only the one-sided tests actually run: an infinite bound (non-inferiority) has no test.
+  k <- is.finite(c(lower, upper))
   one_sided <- .bt(
-    test = c("lower bound", "upper bound"),
-    bound = c(lower, upper),
-    statistic = c(if (is.finite(lower)) t_low else NA_real_, if (is.finite(upper)) t_up else NA_real_),
+    test = c("lower bound", "upper bound")[k],
+    bound = c(lower, upper)[k],
+    statistic = c(t_low, t_up)[k],
     parameter = dfree,
-    p.value = c(if (is.finite(lower)) p_low else NA_real_, if (is.finite(upper)) p_up else NA_real_),
-    null_hypothesis = c(paste0("H0: difference <= ", format_stat(lower)), paste0("H0: difference >= ", format_stat(upper)))
+    p.value = c(p_low, p_up)[k],
+    null_hypothesis = c(paste0("H0: difference <= ", format_stat(lower)), paste0("H0: difference >= ", format_stat(upper)))[k]
   )
   primary <- .bt(
     method = method,

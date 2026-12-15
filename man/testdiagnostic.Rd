@@ -38,8 +38,10 @@ score interval, narrower and closer to nominal coverage on average).}
 \item{se0, sp0}{Optional target sensitivity and specificity (single values
 in (0, 1)). Each gives a one-sided exact binomial test of
 \eqn{H_0: Se \le se_0} (or \eqn{Sp \le sp_0}) against the target being
-exceeded, stored in \verb{$alternative_tests$targets} and added to the report.
-Default \code{NULL} (no target test).}
+exceeded, stored in \verb{$alternative_tests$targets} and shown by \code{print()}
+(a "Target tests" block), \code{summary()} (one line per target) and
+\code{report()} (a closing sentence). The primary result stays the accuracy
+test. Default \code{NULL} (no target test).}
 }
 \value{
 A \code{testflow} object with class \code{testflow_diagnostic}. The object
