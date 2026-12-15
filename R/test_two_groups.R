@@ -2,7 +2,10 @@
 #' @param formula A formula such as `outcome ~ group`, or a data frame when using pipe/data-first style.
 #' @param data A data frame, or an outcome column when using data-first style.
 #' @param group Two-level grouping column. Optional when using formula style.
-#' @param alternative Alternative hypothesis.
+#' @param alternative Alternative hypothesis, for the first factor level
+#'   against the second: `"greater"` means larger values in the first level.
+#'   With a one-sided alternative the stated null is one-sided too, for
+#'   example "H0: mean(a) <= mean(b)" or "theta <= 0.5".
 #' @param alpha Significance level.
 #' @param plot Logical; include a ggplot object.
 #' @param na.rm Logical; remove missing values.
@@ -26,7 +29,9 @@
 #' The statistic is compared with a t distribution with Satterthwaite degrees
 #' of freedom, and the confidence interval for theta uses the same t quantile,
 #' cut at 0 and 1. The result is `NA` when the two groups do not overlap at
-#' all, because the variance estimate is then 0.
+#' all, because the variance estimate is then 0. Its stored plot shows the
+#' data with the group medians and gives theta with its CI in the subtitle,
+#' not group means.
 #' @references Brunner E, Munzel U (2000). The nonparametric Behrens-Fisher
 #' problem: asymptotic theory and a small-sample approximation. *Biometrical
 #' Journal*, 42, 17-25.
@@ -99,12 +104,14 @@ testtwogroups <- function(
     "Brunner-Munzel test" = rank_biserial_two_groups(df, outcome_nm, group_nm, quantile = function(p) stats::qt(p, bm$parameter))[2:1, ],
     cohens_d_independent(df, outcome_nm, group_nm)
   )
-  h0 <- h0_mean_equal(outcome_nm, group_nm); h0_rank <- h0_rank_equal(outcome_nm, group_nm)
   lv <- levels(df[[group_nm]])
-  h0_bm <- paste0("H0: neither group tends to have larger ", outcome_nm, ", P(", lv[1], " > ", lv[2], ") + P(", lv[1], " = ", lv[2], ")/2 = 0.5.")
+  h0 <- h0_two("mean", outcome_nm, group_nm, lv, alternative)
+  h0_rank <- h0_two("rank", outcome_nm, group_nm, lv, alternative)
+  h0_bm <- h0_two("theta", outcome_nm, group_nm, lv, alternative)
   primary_tidy <- add_null_hypothesis(safe_tidy_htest(primary, recommendation),
                                       switch(recommendation, "Wilcoxon rank-sum test" = h0_rank, "Brunner-Munzel test" = h0_bm, h0))
-  plt <- if (plot) make_plot("two_groups", df, outcome_nm, group_nm, recommendation, primary, effect) else NULL
+  plt <- if (!plot) NULL else if (recommendation == "Brunner-Munzel test") plot_brunner_munzel(df, outcome_nm, group_nm, bm) else
+    make_plot("two_groups", df, outcome_nm, group_nm, recommendation, primary, effect)
 
   x <- new_testflow(
     workflow = "two_groups",
@@ -138,6 +145,40 @@ testtwogroups <- function(
     x$interpretation, " Values above 0.5 mean that ", lv[1], " tends to have larger ", outcome_nm, " than ", lv[2], ", the reference group."
   )
   x
+}
+
+# Null hypothesis text, one-sided when `alternative` is: first level vs second level.
+h0_two <- function(kind, outcome, group, lv, alternative) {
+  rel <- c(two.sided = "=", greater = "<=", less = ">=")[[alternative]]
+  th <- paste0("P(", lv[1], " > ", lv[2], ") + P(", lv[1], " = ", lv[2], ")/2")
+  if (alternative == "two.sided") return(switch(kind, mean = h0_mean_equal(outcome, group),
+    rank = h0_rank_equal(outcome, group),
+    theta = paste0("H0: neither group tends to have larger ", outcome, ", ", th, " = 0.5.")))
+  dir <- if (alternative == "greater") "larger" else "smaller"
+  switch(kind,
+    mean = paste0("H0: mean(", lv[1], ") ", rel, " mean(", lv[2], ") for ", outcome, "."),
+    rank = paste0("H0: ", outcome, " does not tend to be ", dir, " in ", lv[1], " than in ", lv[2],
+                  " (rank test, not a test of means)."),
+    theta = paste0("H0: ", lv[1], " does not tend to have ", dir, " ", outcome, ", ", th, " ", rel, " 0.5."))
+}
+
+# Brunner-Munzel display: the data with group medians, and the estimand theta with its CI in the subtitle.
+plot_brunner_munzel <- function(df, outcome, group, bm) {
+  g <- factor(df[[group]], lvls(df[[group]]))
+  md <- data.frame(g = factor(levels(g), levels(g)), y = vapply(split(df[[outcome]], g), stats::median, 0))
+  names(md)[1] <- group
+  ci <- bm$conf.int; lev <- format(100 * attr(ci, "conf.level")); lv <- levels(g)
+  ggplot2::ggplot(df, ggplot2::aes(x = .data[[group]], y = .data[[outcome]])) +
+    ggplot2::geom_boxplot(outlier.shape = NA, width = 0.45, colour = TFCOL[["line"]], fill = NA) +
+    ggplot2::geom_point(position = ggplot2::position_jitter(width = 0.1, height = 0, seed = 1),
+                        colour = TFCOL[["pt"]], alpha = 0.6, size = 1.3) +
+    ggplot2::geom_point(ggplot2::aes(y = .data$y), data = md, colour = TFCOL[["a1"]], size = 3, shape = 18,
+                        position = ggplot2::position_nudge(x = 0.32)) +
+    ggplot2::labs(subtitle = paste0("Brunner-Munzel test, ", pstr(bm$p.value), "\ntheta = ", format_stat(bm$estimate),
+                                    " (", lev, "% CI ", format_stat(ci[1]), " to ", format_stat(ci[2]), ")"),
+                  caption = paste0("theta = P(", lv[1], " > ", lv[2], ") + ties/2; 0.5: neither group tends to be larger.\n",
+                                   "Blue: group median; boxes: quartiles."), x = group, y = outcome) +
+    tftheme()
 }
 
 # Brunner-Munzel test, H0: theta = P(X1 > X2) + P(X1 = X2)/2 = 0.5, X1 from the first level.

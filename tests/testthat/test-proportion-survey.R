@@ -11,7 +11,8 @@ test_that("testproportion survey design matches the survey package", {
   expect_equal(res$primary_test$estimate, unname(stats::coef(m))[2], tolerance = 1e-8)
   expect_equal(res$survey$se, unname(survey::SE(m))[2], tolerance = 1e-8)
   expect_equal(res$primary_test$statistic, unname(tt$statistic), tolerance = 1e-6)
-  expect_equal(res$primary_test$p.value, unname(tt$p.value), tolerance = 1e-6)
+  # df = degf(design), as svyciprop(); svyttest() uses degf(design) - 1
+  expect_equal(res$primary_test$p.value, 2 * pt(-abs(unname(tt$statistic)), survey::degf(d)), tolerance = 1e-6)
   expect_equal(c(res$primary_test$conf.low, res$primary_test$conf.high), as.numeric(ci), tolerance = 1e-6)
 })
 

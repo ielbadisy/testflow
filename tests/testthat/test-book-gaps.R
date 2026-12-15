@@ -4,7 +4,7 @@ bdat <- data.frame(y = c(rexp(25), rexp(30, .5)), g = rep(c("a", "b"), c(25, 30)
 test_that("testbootstrap intervals match boot.ci given the same replicates", {
   skip_if_not_installed("boot")
   r <- testbootstrap(y ~ g, bdat, statistic = "median", B = 999, seed = 11, plot = FALSE)
-  f <- function(d, i) { x <- d[i, ]; median(x$y[x$g == "b"]) - median(x$y[x$g == "a"]) }
+  f <- function(d, i) { x <- d[i, ]; median(x$y[x$g == "a"]) - median(x$y[x$g == "b"]) }
   set.seed(11); b <- boot::boot(bdat, f, R = 999, strata = factor(bdat$g)); b$t[, 1] <- r$replicates
   ci <- boot::boot.ci(b, type = c("norm", "perc", "basic", "bca"), L = boot::empinf(b, type = "jack"))
   iv <- r$alternative_tests$intervals

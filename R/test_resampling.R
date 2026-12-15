@@ -28,8 +28,9 @@ rs_quantile <- function(t, q) {
 #' @param data A data frame.
 #' @param statistic `"mean"`, `"median"`, `"sd"`, `"var"`, `"trimmed"` (10%
 #'   trimmed mean), or a function of a numeric vector returning a scalar.
-#'   With two groups the estimand is `statistic(second level) -
-#'   statistic(first level)` (or their ratio, see `contrast`).
+#'   With two groups the estimand is `statistic(first level) -
+#'   statistic(second level)` (or their ratio, see `contrast`), the same
+#'   direction as [testtwogroups()]. Before 1.2.2 it was second minus first.
 #' @param type Interval reported as the primary result: `"bca"` (default),
 #'   `"percentile"`, `"basic"` or `"normal"`. All four are always in
 #'   `$alternative_tests$intervals`.
@@ -84,12 +85,13 @@ testbootstrap <- function(formula, data, statistic = "mean", type = c("bca", "pe
   } else {
     lv <- assert_two_groups(df, v$g); g <- as.character(df[[v$g]])
     y1 <- y[g == lv[1]]; y2 <- y[g == lv[2]]; n1 <- length(y1); n2 <- length(y2)
-    th <- op(f(y2), f(y1))
-    t <- vapply(seq_len(B), function(b) op(f(y2[sample.int(n2, n2, TRUE)]), f(y1[sample.int(n1, n1, TRUE)])),
+    th <- op(f(y1), f(y2))
+    t <- vapply(seq_len(B), function(b) op(f(y1[sample.int(n1, n1, TRUE)]), f(y2[sample.int(n2, n2, TRUE)])),
                 numeric(1))
-    L <- c((n1 - 1) * (th - vapply(seq_len(n1), function(i) op(f(y2), f(y1[-i])), numeric(1))),
-           (n2 - 1) * (th - vapply(seq_len(n2), function(i) op(f(y2[-i]), f(y1)), numeric(1))))
-    name <- paste0(if (contrast == "ratio") "Ratio of " else "Difference in ", lab, " (", lv[2], " vs ", lv[1], ")")
+    L <- c((n1 - 1) * (th - vapply(seq_len(n1), function(i) op(f(y1[-i]), f(y2)), numeric(1))),
+           (n2 - 1) * (th - vapply(seq_len(n2), function(i) op(f(y1), f(y2[-i])), numeric(1))))
+    name <- paste0(if (contrast == "ratio") "Ratio of " else "Difference in ", lab, " (", lv[1],
+                   if (contrast == "ratio") " / " else " - ", lv[2], ")")
   }
   q <- c(alpha / 2, 1 - alpha / 2); zq <- stats::qnorm(q)
   se <- stats::sd(t); bias <- mean(t) - th
@@ -146,10 +148,12 @@ rs_enumerate <- function(sizes) {
 #' @param data A data frame.
 #' @param statistic For two groups: `"mean"` (difference in means, default),
 #'   `"median"` (difference in medians) or `"t"` (Welch t statistic), each
-#'   as second level minus first level; for more than two groups the
+#'   as first level minus second level, as in [testtwogroups()] (before
+#'   1.2.2: second minus first); for more than two groups the
 #'   one-way ANOVA F statistic is used. A function `function(y, g)`
 #'   returning a scalar is also accepted.
-#' @param alternative `"two.sided"`, `"greater"` or `"less"` (two groups only).
+#' @param alternative `"two.sided"`, `"greater"` or `"less"` (two groups
+#'   only); `"greater"` means larger values in the first level.
 #' @param B Number of Monte Carlo relabellings.
 #' @param exact `NULL` (default) enumerates all relabellings when there are at
 #'   most `1e5`, otherwise uses `B` random ones; `TRUE` or `FALSE` forces
@@ -192,9 +196,9 @@ testpermutation <- function(formula, data, statistic = "mean", alternative = c("
   fs <- if (is.function(statistic)) statistic else if (k > 2) function(y, g) {
     m <- tapply(y, g, mean); n <- tabulate(g, k)
     sum(n * (m - mean(y))^2) / (k - 1) / (sum((y - m[g])^2) / (length(y) - k))
-  } else switch(lab, mean = function(y, g) mean(y[g == 2]) - mean(y[g == 1]),
-                median = function(y, g) stats::median(y[g == 2]) - stats::median(y[g == 1]),
-                t = function(y, g) unname(stats::t.test(y[g == 2], y[g == 1])$statistic))
+  } else switch(lab, mean = function(y, g) mean(y[g == 1]) - mean(y[g == 2]),
+                median = function(y, g) stats::median(y[g == 1]) - stats::median(y[g == 2]),
+                t = function(y, g) unname(stats::t.test(y[g == 1], y[g == 2])$statistic))
   gi <- as.integer(g); sizes <- tabulate(gi, k)
   nperm <- exp(lfactorial(length(y)) - sum(lfactorial(sizes)))
   exact <- exact %||% (nperm <= 1e5)
@@ -211,7 +215,7 @@ testpermutation <- function(formula, data, statistic = "mean", alternative = c("
   slab <- c(mean = "difference in means", median = "difference in medians", t = "Welch t", F = "F",
             statistic = "statistic")[[lab]]
   method <- paste0(if (exact) "Exact" else "Monte Carlo", " permutation test (", slab, ")")
-  name <- if (k == 2 && lab %in% c("mean", "median")) paste0("Difference in ", lab, "s (", lv[2], " - ", lv[1], ")") else
+  name <- if (k == 2 && lab %in% c("mean", "median")) paste0("Difference in ", lab, "s (", lv[1], " - ", lv[2], ")") else
     paste0("Observed ", slab)
   primary <- .bt(method = method, estimate = tobs, statistic = tobs, p.value = p, alternative = alternative)
   h0 <- paste0("H0: the distribution of ", v$y, " is the same in every level of ", v$g, " (exchangeable labels).")
@@ -219,7 +223,7 @@ testpermutation <- function(formula, data, statistic = "mean", alternative = c("
     ggplot2::ggplot(data.frame(t = t), ggplot2::aes(x = .data$t)) +
       ggplot2::geom_histogram(bins = 40, fill = "grey75", colour = "white") +
       ggplot2::geom_vline(xintercept = tobs, colour = TFCOL[["a2"]]) +
-      ggplot2::labs(subtitle = paste0(method, ", ", pstr(p)), x = slab,
+      ggplot2::labs(subtitle = paste0(method, ", ", pstr(p)), x = name,
                     y = "Relabellings") +
       tftheme()
   } else NULL

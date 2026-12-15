@@ -21,6 +21,15 @@
 #' \eqn{[x_{(k)}, x_{(n-k+1)}]} and its achieved coverage
 #' \eqn{1 - 2P(B \le k - 1)} (at least \eqn{1 - \alpha}) is in `conf.level`;
 #' the bounds are `NA` when \eqn{n} is too small for that coverage.
+#'
+#' With `method = "wilcoxon"` the primary test carries the Hodges-Lehmann
+#' pseudo-median (the median of the Walsh averages) with its
+#' \eqn{1 - \alpha} CI, as `stats::wilcox.test(conf.int = TRUE, exact =
+#' FALSE)`, and `$effect_size` is the matched-pairs rank-biserial correlation
+#' \eqn{r = (T^+ - T^-)/(T^+ + T^-)} of `outcome - mu` (zeros dropped),
+#' positive when values tend to lie above `mu`. With a one-sided
+#' `alternative` the stated null is one-sided, e.g. "the population mean is at
+#' most mu".
 #' @references
 #' Conover, W. J. (1999). \emph{Practical Nonparametric Statistics} (3rd ed.).
 #' Wiley. Section 3.2.
@@ -44,15 +53,31 @@ testonesample <- function(data, outcome, mu = 0, alternative = c("two.sided", "l
   symmetry <- check_symmetry(xval - mu, alpha)
   independence <- check_independence_note()
   ttest <- try_test(stats::t.test(xval, mu = mu, alternative = alternative))
-  wilcox <- stats::wilcox.test(xval, mu = mu, alternative = alternative, exact = FALSE)
+  wilcox <- try_test(stats::wilcox.test(xval, mu = mu, alternative = alternative, exact = FALSE, conf.int = TRUE,
+                                        conf.level = 1 - alpha))
   signs <- sign_test(xval - mu, alternative)
-  primary <- if (recommendation == "One-sample t-test") ttest else wilcox
-  effect <- cohens_d_one_sample(xval, mu)
+  wil <- recommendation != "One-sample t-test"
+  primary <- if (wil) wilcox else ttest
+  effect <- if (wil) rank_biserial_one_sample(xval, mu) else cohens_d_one_sample(xval, mu)
   plt <- if (plot) make_plot("one_sample", df, outcome_nm, recommended = recommendation, primary = primary, effect = effect, extra = list(mu = mu, median_ci = median_ci_binom(xval, alpha))) else NULL
-  h0 <- h0_mean_equal(outcome_nm); h0_rank <- h0_rank_equal(outcome_nm)
-  out <- new_testflow("one_sample", "one numerical sample", outcome_nm, data = df, descriptives = descriptives_numeric(df, outcome_nm), assumptions = assumption_checks(independence, normality, symmetry), recommended = list(test = recommendation, rationale = if (method == "auto") recommend_rationale(recommendation, normality, alpha = alpha) else fixed_rationale(method)), primary_test = add_null_hypothesis(safe_tidy_htest(primary, recommendation), if (recommendation == "One-sample t-test") h0 else h0_rank), alternative_tests = list(t_test = add_null_hypothesis(safe_tidy_htest(ttest, "One-sample t-test"), h0), wilcox = add_null_hypothesis(safe_tidy_htest(wilcox, "Wilcoxon signed-rank test"), h0_rank), sign = add_null_hypothesis(safe_tidy_htest(signs, "Sign test"), paste0("H0: observations are equally likely to be above or below the reference value.")), median_ci = median_ci_binom(xval, alpha)), effect_size = effect, plot = plt, call = match.call(), subclass = "one_sample")
+  h0 <- h0_one(outcome_nm, mu, alternative, "mean"); h0_rank <- h0_one(outcome_nm, mu, alternative, "pseudo-median")
+  out <- new_testflow("one_sample", "one numerical sample", outcome_nm, data = df, descriptives = descriptives_numeric(df, outcome_nm), assumptions = assumption_checks(independence, normality, symmetry), recommended = list(test = recommendation, rationale = if (method == "auto") recommend_rationale(recommendation, normality, alpha = alpha) else fixed_rationale(method)), primary_test = add_null_hypothesis(safe_tidy_htest(primary, recommendation), if (recommendation == "One-sample t-test") h0 else h0_rank), alternative_tests = list(t_test = add_null_hypothesis(safe_tidy_htest(ttest, "One-sample t-test"), h0), wilcox = add_null_hypothesis(safe_tidy_htest(wilcox, "Wilcoxon signed-rank test"), h0_rank), sign = add_null_hypothesis(safe_tidy_htest(signs, "Sign test"), if (alternative == "two.sided") "H0: observations are equally likely to be above or below the reference value." else h0_one(outcome_nm, mu, alternative, "median")), median_ci = median_ci_binom(xval, alpha)), effect_size = effect, plot = plt, call = match.call(), subclass = "one_sample")
   out$interpretation <- make_report(out, alpha)
   out
+}
+
+# Null hypothesis text; one-sided when `alternative` is.
+h0_one <- function(outcome, mu, alternative, what) {
+  if (alternative == "two.sided") return(if (what == "mean") h0_mean_equal(outcome) else h0_rank_equal(outcome))
+  paste0("H0: the population ", what, " of ", outcome, " is ", if (alternative == "greater") "at most " else "at least ",
+         format_stat(mu), if (what == "pseudo-median") " (signed-rank test, not a test of the mean)", ".")
+}
+
+# Matched-pairs rank-biserial r of x - mu (zeros dropped), as for paired data; magnitude on the 0.1/0.3/0.5 scale.
+rank_biserial_one_sample <- function(x, mu = 0) {
+  e <- rank_biserial_paired(rep(mu, length(x)), x)
+  e$name <- "Matched-pairs rank-biserial r"; e$magnitude <- magnitude_w(e$estimate)
+  e
 }
 
 sign_test <- function(d, alternative) {
