@@ -1,9 +1,14 @@
 #' Simulate a small cardiovascular teaching dataset
 #' @param n Number of rows.
-#' @param seed Random seed.
+#' @param seed Random seed. It is set locally: the caller's random number
+#'   stream (`.Random.seed`) is restored on exit, so calling
+#'   `makecardiodata()` does not change later random draws.
 #' @return A basetable with example numeric and categorical variables.
 #' @export
 makecardiodata <- function(n = 180, seed = 2026) {
+  # Seed locally and restore the caller's RNG state (or its absence) on exit.
+  old <- if (exists(".Random.seed", globalenv(), inherits = FALSE)) get(".Random.seed", globalenv())
+  on.exit(if (is.null(old)) rm(".Random.seed", envir = globalenv()) else assign(".Random.seed", old, globalenv()))
   set.seed(seed)
   sex <- sample(c("female", "male"), n, replace = TRUE)
   treatment <- sample(c("usual care", "lifestyle", "medication"), n, replace = TRUE)

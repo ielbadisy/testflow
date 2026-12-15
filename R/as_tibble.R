@@ -11,7 +11,9 @@
 #' @param ... Unused.
 #' @return A one-row table with the workflow name, design, variables,
 #' recommended test, null hypothesis, statistic, degrees of freedom when
-#' available, p-value, confidence interval when available, effect-size fields,
+#' available (`df`, and `df2` for the denominator df of F tests such as the
+#' Welch ANOVA, so `F(df, df2)` can be rebuilt; `NA` for single-df tests),
+#' p-value, confidence interval when available, effect-size fields,
 #' and decision text. For a sample-size object: endpoint, design, objective,
 #' method, sample sizes, report and any diagnostics.
 #' @name as_tibble
@@ -40,7 +42,7 @@ as.data.frame.sample_size <- function(x, row.names = NULL, optional = FALSE, ...
 #' @export
 as_tibble.testflow <- function(x, ...) {
   effect <- x$effect_size
-  ci <- primary_ci(x)
+  ci <- primary_ci(x); dfs <- primary_dfs(x)
   .bt(
     workflow = x$workflow,
     design = x$design,
@@ -49,7 +51,8 @@ as_tibble.testflow <- function(x, ...) {
     recommended_test = x$recommended$test %||% as.character(x$recommended),
     null_hypothesis = primary_h0(x),
     statistic = primary_statistic(x),
-    df = primary_df(x),
+    df = dfs[1],
+    df2 = dfs[2],
     p = primary_p(x),
     conf.low = ci[1],
     conf.high = ci[2],

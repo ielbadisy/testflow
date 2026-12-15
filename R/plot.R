@@ -2,7 +2,8 @@
 #' @param x A testflow object.
 #' @param title,subtitle,caption Optional label overrides. Left out, the
 #'   stored label is kept; a character value replaces it; `NULL` removes it.
-#' @param ... Unused.
+#' @param ... Unused. Any argument given here (e.g. `type = "posthoc"` on an
+#'   object without a post hoc plot) is ignored with a warning.
 #' @return The `ggplot` object stored in the `testflow` object, with the
 #'   label overrides applied. If the test was run with `plot = FALSE` there is
 #'   no stored plot and `plot()` stops with a message saying so.
@@ -10,6 +11,11 @@
 plot.testflow <- function(x, title, subtitle, caption, ...) {
   if (is.null(x$plot)) stop("No plot stored: the test was run with `plot = FALSE`. Rerun it with `plot = TRUE`.",
                             call. = FALSE)
+  if (...length()) {
+    nm <- names(list(...)) %||% rep("", ...length())
+    warning("Unused argument(s) ignored by plot(): ", paste(ifelse(nzchar(nm), nm, paste0("..", seq_along(nm))),
+                                                         collapse = ", "), ".", call. = FALSE)
+  }
   # Only arguments actually given are applied, so an explicit NULL removes the stored label.
   lab <- list(); if (!missing(title)) lab["title"] <- list(title)
   if (!missing(subtitle)) lab["subtitle"] <- list(subtitle); if (!missing(caption)) lab["caption"] <- list(caption)

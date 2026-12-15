@@ -88,7 +88,8 @@ safe_tidy_htest <- function(x, method = NULL) {
   if (!is.null(method)) {
     out$method <- method
   }
-  out
+  # broom returns a tibble; testflow stores basetables.
+  .as_bt(out)
 }
 
 add_null_hypothesis <- function(x, h0) {

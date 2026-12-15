@@ -25,10 +25,11 @@ new_testflow <- function(
     id = id,
     data = data,
     descriptives = descriptives,
-    assumptions = assumptions,
+    assumptions = if (is.data.frame(assumptions) && "p" %in% names(assumptions)) assumption_checks(assumptions) else assumptions,
     recommended = recommended,
-    primary_test = add_effect_size_result(primary_test, effect_size),
-    alternative_tests = alternative_tests,
+    primary_test = bt_if_df(add_effect_size_result(primary_test, effect_size)),
+    alternative_tests = if (is.list(alternative_tests) && !is.data.frame(alternative_tests))
+      lapply(alternative_tests, bt_if_df) else bt_if_df(alternative_tests),
     posthoc = posthoc,
     effect_size = effect_size,
     interpretation = interpretation,
@@ -39,6 +40,9 @@ new_testflow <- function(
   class(x) <- c(paste0("testflow_", subclass %||% workflow), "testflow")
   x
 }
+
+# broom::tidy() returns tibbles; every stored table is a basetable.
+bt_if_df <- function(x) if (is.data.frame(x) && !inherits(x, "basetable")) .as_bt(x) else x
 
 `%||%` <- function(x, y) {
   if (is.null(x)) y else x
@@ -124,19 +128,23 @@ primary_statistic <- function(x) {
   if (is.null(x$primary_test$statistic)) NA_real_ else unname(x$primary_test$statistic[[1]])
 }
 
-primary_df <- function(x) {
-  if (!is.null(x$primary_test$parameter)) unname(x$primary_test$parameter[[1]]) else NA_real_
+primary_df <- function(x) primary_dfs(x)[1]
+
+# Numerator and denominator df of the primary test (Welch ANOVA, F tests: num.df/den.df or
+# parameter/df.error); the second is NA for single-df tests.
+primary_dfs <- function(t) {
+  if (!is.null(t$primary_test)) t <- t$primary_test
+  one <- function(nm) if (nm %in% names(t)) unname(t[[nm]][[1]]) else NA_real_
+  first <- function(...) { v <- c(...); if (all(is.na(v))) NA_real_ else v[!is.na(v)][1] }
+  c(first(one("parameter"), one("num.df")), first(one("den.df"), one("df.error")))
 }
 
 # Statistic, df and p of the primary test as text, e.g. "t(33.10) = 1.50, p = .143". F tests carry both
 # df (num.df or parameter, then den.df or df.error); other tests carry a single `parameter`.
 primary_text <- function(x) {
-  t <- x$primary_test
-  one <- function(nm) if (nm %in% names(t)) unname(t[[nm]][[1]]) else NA_real_
   stat <- primary_statistic(x)
-  first <- function(...) { v <- c(...); v[!is.na(v)][1] }
   sym <- stat_symbol(x$recommended$test %||% x$recommended)
-  df <- switch(sym, "F" = c(first(one("num.df"), one("parameter")), first(one("den.df"), one("df.error"))), "t" = , "Q" = , "chi-square" = one("parameter"))
+  df <- switch(sym, "F" = primary_dfs(x), "t" = , "Q" = , "chi-square" = primary_dfs(x)[1])
   paste0(if (!is.na(stat)) paste0(stat_text(sym, stat, df), ", "), pstr(primary_p(x)))
 }
 
@@ -147,11 +155,13 @@ primary_ci <- function(x) {
   c(x$primary_test$conf.low[[1]], x$primary_test$conf.high[[1]])
 }
 
-# CI level label; a `conf.level` column in primary_test overrides the 95% default.
+# CI level label; a `conf.level` column in primary_test overrides the 95% default. An interval with
+# one infinite bound (non-inferiority) is labelled one-sided.
 primary_ci_level_text <- function(x) {
-  if (!"conf.level" %in% names(x$primary_test)) return("95%")
-  lvl <- x$primary_test[["conf.level"]]
-  if (is.na(lvl[[1]])) "95%" else paste0(format(100 * lvl[[1]]), "%")
+  t <- if (!is.null(x$primary_test)) x$primary_test else x
+  lvl <- if ("conf.level" %in% names(t)) t[["conf.level"]][[1]] else NA
+  ci <- c(first_or_na(t$conf.low), first_or_na(t$conf.high))
+  paste0(if (is.na(lvl)) "95" else format(100 * lvl), "%", if (sum(is.infinite(ci)) == 1) " one-sided")
 }
 
 primary_h0 <- function(x) {

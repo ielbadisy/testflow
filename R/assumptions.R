@@ -194,6 +194,7 @@ check_variance_homogeneity <- function(data, outcome, group, alpha = 0.05) {
     statistic = stat,
     df1 = lt[["Df"]][1],
     df2 = lt[["Df"]][2],
+    p_value = p,
     p = p,
     status = ifelse(p >= alpha, "acceptable", "not acceptable")
   )
@@ -211,6 +212,7 @@ check_variance_two_groups <- function(data, outcome, group, alpha = 0.05) {
     statistic = unname(test$statistic),
     df1 = unname(test$parameter[1]),
     df2 = unname(test$parameter[2]),
+    p_value = test$p.value,
     p = test$p.value,
     conf.low = test$conf.int[1],
     conf.high = test$conf.int[2],
@@ -224,7 +226,7 @@ check_bartlett <- function(data, outcome, group, alpha = 0.05) {
   if (any(table(droplevels(as.factor(data[[group]]))) < 2))
     return(.bt(name = "Bartlett test", method = "Bartlett test",
                message = "Not computed: a group has fewer than 2 observations.", statistic = NA_real_,
-               df = NA_real_, p = NA_real_, status = "not checked"))
+               df = NA_real_, p_value = NA_real_, p = NA_real_, status = "not checked"))
   test <- stats::bartlett.test(tf_formula(outcome, group), data = data)
   .bt(
     name = "Bartlett test",
@@ -232,6 +234,7 @@ check_bartlett <- function(data, outcome, group, alpha = 0.05) {
     message = ifelse(test$p.value >= alpha, "Variance homogeneity looks reasonable.", "Variance homogeneity may be violated."),
     statistic = unname(test$statistic),
     df = unname(test$parameter),
+    p_value = test$p.value,
     p = test$p.value,
     status = ifelse(test$p.value >= alpha, "acceptable", "not acceptable")
   )
@@ -252,9 +255,17 @@ assumption_check <- function(name, status, message, method = NA_character_, stat
 }
 
 #' Combine assumption checks
+#'
+#' The variance checks also return their p value as `p`, an internal alias kept for callers that read
+#' `check_variance_homogeneity()$p`; the combined table keeps one p column, `p_value`.
 #' @noRd
 assumption_checks <- function(...) {
-  .rbind_rows(...)
+  out <- .rbind_rows(...)
+  if ("p" %in% names(out)) {
+    out$p_value <- if ("p_value" %in% names(out)) ifelse(is.na(out$p_value), out$p, out$p_value) else out$p
+    out$p <- NULL
+  }
+  out
 }
 
 #' Format assumption checks
