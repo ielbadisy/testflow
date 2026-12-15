@@ -9,6 +9,7 @@ samplesizekappa(
   kappa0 = NULL,
   width = NULL,
   props = 0.5,
+  weights = c("unweighted", "linear", "quadratic"),
   alpha = 0.05,
   power = 0.8,
   alternative = c("two.sided", "one.sided"),
@@ -29,6 +30,11 @@ precision planning (the interval is kappa +/- \code{width}). Give either
 \item{props}{Anticipated marginal category proportions, common to both
 raters (summing to 1). A single value \code{p} means two categories with
 proportions \code{c(1 - p, p)}. Default \code{0.5}.}
+
+\item{weights}{\code{"unweighted"} (default, Cohen's kappa), \code{"linear"} or
+\code{"quadratic"} (weighted kappa for ordered categories, in the order of
+\code{props}; the weights of \code{vcd::Kappa()} \code{"Equal-Spacing"} and
+\code{"Fleiss-Cohen"}). With two categories all three are the same.}
 
 \item{alpha}{Type I error rate (two-sided CI coverage is \code{1 - alpha}).}
 
@@ -59,6 +65,18 @@ Ratings follow the common-margin model: with category proportions
 \eqn{\hat\kappa} is that of Fleiss, Cohen & Everitt (1969) evaluated on this
 table (the variance used for the interval in \code{\link[=testagreement]{testagreement()}}).
 
+Weighted kappa: with agreement weights \eqn{w_{ij}} (\eqn{w_{ii} = 1};
+linear \eqn{1 - |i-j|/(c-1)}, quadratic \eqn{1 - (i-j)^2/(c-1)^2}),
+\eqn{p_e = \sum w_{ij}\pi_i\pi_j}, \eqn{\bar w_{i.} = \sum_j \pi_j w_{ij}} and
+\eqn{\bar w_{.j} = \sum_i \pi_i w_{ij}}, the same table has weighted kappa
+\eqn{\kappa} and
+\deqn{V(\kappa) = \frac{\sum_{ij} p_{ij}\{w_{ij} - (\bar w_{i.} + \bar w_{.j})(1-\kappa)\}^2 -
+\{\kappa - p_e(1-\kappa)\}^2}{(1-p_e)^2}}
+(Fleiss, Cohen & Everitt 1969; the variance of \code{vcd::Kappa()}), which
+reduces to the unweighted one for \eqn{w_{ij} = [i = j]}. The model puts
+the agreement beyond chance on the diagonal only; disagreements are
+spread as under independence.
+
 Precision: \eqn{n = z_{1-\alpha/2}^2 V(\kappa) / w^2}.
 
 Power (asymptotic), testing \eqn{H_0: \kappa = \kappa_0}:
@@ -75,6 +93,7 @@ power to a 1-df chi-square test at level \eqn{\alpha}.
 \examples{
 samplesizekappa(kappa = 0.7, width = 0.1, props = 0.3)
 samplesizekappa(kappa = 0.6, kappa0 = 0.4, props = 0.3, power = 0.8)
+samplesizekappa(kappa = 0.7, width = 0.1, props = c(0.2, 0.3, 0.3, 0.2), weights = "quadratic")
 }
 \references{
 Fleiss JL, Cohen J, Everitt BS. Large sample standard errors of kappa and
