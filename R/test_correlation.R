@@ -10,6 +10,10 @@
 #' @param alpha Significance level.
 #' @param plot Logical; include a ggplot object.
 #' @param na.rm Logical; remove missing values.
+#' @param alternative Alternative hypothesis: `"two.sided"` (default),
+#'   `"greater"` (positive correlation) or `"less"` (negative correlation),
+#'   passed to [stats::cor.test()] for every method and used by the partial
+#'   correlation test. A one-sided test gives a one-sided interval.
 #' @param covariates Optional character vector of columns to partial out.
 #'   When given, the primary result is the partial correlation of `y` and
 #'   `x` given the covariates: the Pearson correlation of the residuals of
@@ -17,12 +21,26 @@
 #'   Spearman). Its t test has \eqn{n - 2 - k} df for \eqn{k} covariate
 #'   columns and the Fisher-z interval uses SE \eqn{1/\sqrt{n - 3 - k}}.
 #'   The marginal result moves to `$alternative_tests$marginal`. Kendall is
-#'   not supported. Default `NULL` keeps the marginal analysis.
+#'   not supported. Default `NULL` keeps the marginal analysis. The
+#'   assumption checks and the method comparison table still describe the
+#'   marginal variables; they are labelled "(marginal)".
 #' @return A `testflow` object with class `testflow_correlation`. The object is
 #' a list containing the cleaned complete-case data, numeric descriptives,
 #' assumption checks, recommended correlation method, primary correlation test
 #' with null hypothesis, Pearson/Spearman/Kendall results, a correlation table,
 #' effect size, optional `ggplot`, original call, and report text.
+#' @details
+#' `$primary_test$statistic` is the statistic of [stats::cor.test()]: t on
+#' n - 2 df for Pearson, z (normal approximation) for Kendall, and for
+#' Spearman Hotelling-Pabst S, the sum of squared rank differences
+#' \eqn{S = \sum_i d_i^2 = (n^3 - n)(1 - \rho_s)/6}, with no df
+#' (`parameter` is `NA`). S is large and has no reference distribution to
+#' read by eye; report rho and the p value.
+#'
+#' The effect size is Pearson's r, Spearman's rho or Kendall's tau. Its
+#' magnitude label uses Cohen's 0.1, 0.3, 0.5 cut-offs for r and rho; tau is
+#' first put on the r scale with \eqn{r = \sin(\pi\tau/2)} (Greiner's
+#' relation), since tau is about two thirds of r for the same dependence.
 #' @references
 #' Pearson, K. (1895). Notes on regression and inheritance in the case of two
 #' parents. \emph{Proceedings of the Royal Society of London}, 58, 240-242.
@@ -34,8 +52,8 @@
 #' 30(1/2), 81-93.
 #' @export
 testcorrelation <- function(formula, data, y = NULL, method = c("pearson", "spearman", "kendall", "auto"), alpha = 0.05, plot = TRUE, na.rm = TRUE,
-                            covariates = NULL) {
-  method <- match.arg(method)
+                            covariates = NULL, alternative = c("two.sided", "greater", "less")) {
+  method <- match.arg(method); alternative <- match.arg(alternative)
   vars <- resolve_formula_pair(tf_formula_arg(substitute(formula), parent.frame()), tf_formula_arg(substitute(data), parent.frame()), substitute(y), missing(y), rhs_label = "x")
   y_nm <- vars$outcome
   x_nm <- vars$group
@@ -54,12 +72,13 @@ testcorrelation <- function(formula, data, y = NULL, method = c("pearson", "spea
   } else method
   linearity <- check_linearity(df[[x_nm]], df[[y_nm]], alpha)
   monotonicity <- check_monotonicity(df[[x_nm]], df[[y_nm]], alpha = alpha)
-  pearson <- stats::cor.test(df[[x_nm]], df[[y_nm]], method = "pearson")
-  spearman <- suppressWarnings(stats::cor.test(df[[x_nm]], df[[y_nm]], method = "spearman", exact = FALSE))
-  kendall <- suppressWarnings(stats::cor.test(df[[x_nm]], df[[y_nm]], method = "kendall", exact = FALSE))
+  ct <- function(m) suppressWarnings(stats::cor.test(df[[x_nm]], df[[y_nm]], method = m, exact = FALSE,
+                                                     alternative = alternative))
+  pearson <- ct("pearson"); spearman <- ct("spearman"); kendall <- ct("kendall")
   primary <- switch(chosen, pearson = pearson, spearman = spearman, kendall = kendall)
   chosen_label <- title_case_method(paste(chosen, "correlation"))
-  effect <- .bt(name = paste0(chosen_label, " r"), estimate = unname(primary$estimate), magnitude = magnitude_cramers_v(abs(unname(primary$estimate))))
+  effect <- .bt(name = COR_EFFECT[[chosen]], estimate = unname(primary$estimate),
+                magnitude = magnitude_r(unname(primary$estimate), chosen))
   plt <- if (plot) {
     ggplot2::ggplot(df, ggplot2::aes(x = .data[[x_nm]], y = .data[[y_nm]])) +
       ggplot2::geom_point(alpha = 0.6, colour = TFCOL[["pt"]]) +
@@ -71,20 +90,25 @@ testcorrelation <- function(formula, data, y = NULL, method = c("pearson", "spea
                     caption = "Line: least-squares fit with 95% band.", x = x_nm, y = y_nm) +
       tftheme()
   } else NULL
-  h0 <- h0_no_correlation(x_nm, y_nm)
+  h0 <- h0_cor(x_nm, y_nm, alternative)
   corr_assumptions <- switch(chosen, pearson = assumption_checks(linearity, normality, outliers), spearman = assumption_checks(monotonicity, outliers, assumption_check("Normality", "not required", "Normality is not required for Spearman correlation.")), kendall = assumption_checks(monotonicity, outliers, assumption_check("Normality", "not required", "Normality is not required for Kendall correlation.")))
   out <- new_testflow("correlation", "two numeric variables", y_nm, x_nm, data = df, descriptives = descriptives_numeric(df, c(x_nm, y_nm)), assumptions = corr_assumptions, recommended = list(test = chosen_label, rationale = if (method == "auto") recommend_rationale(chosen_label, normality, alpha = alpha, extra = if (any(outlier_flags$is_outlier, na.rm = TRUE)) "IQR outliers were flagged, which also favours Spearman" else "no IQR outliers were flagged") else fixed_rationale(method, checks = FALSE)), primary_test = add_null_hypothesis(safe_tidy_htest(primary, chosen_label), h0), alternative_tests = list(correlation_table = .bt(method = c("Pearson", "Spearman", "Kendall"), statistic = c(unname(pearson$estimate), unname(spearman$estimate), unname(kendall$estimate)), p.value = c(pearson$p.value, spearman$p.value, kendall$p.value)), pearson = add_null_hypothesis(safe_tidy_htest(pearson, "Pearson correlation"), h0), spearman = add_null_hypothesis(safe_tidy_htest(spearman, "Spearman correlation"), h0), kendall = add_null_hypothesis(safe_tidy_htest(kendall, "Kendall correlation"), h0)), effect_size = effect, plot = plt, call = match.call(), subclass = "correlation")
   if (length(covariates)) {
     if (chosen == "kendall") stop("Partial correlation supports Pearson or Spearman only.", call. = FALSE)
-    pc <- partial_cor(df[[x_nm]], df[[y_nm]], df[covariates], chosen, alpha)
-    lab <- paste0("Partial ", chosen_label, " (given ", paste(covariates, collapse = ", "), ")")
-    h0p <- paste0("H0: ", x_nm, " and ", y_nm, " are uncorrelated given ", paste(covariates, collapse = ", "), ".")
+    pc <- partial_cor(df[[x_nm]], df[[y_nm]], df[covariates], chosen, alpha, alternative)
+    given <- paste0(" (given ", paste(covariates, collapse = ", "), ")")
+    lab <- paste0("Partial ", chosen_label, given)
+    h0p <- h0_cor(x_nm, y_nm, alternative, paste(covariates, collapse = ", "))
+    # Checks and the method table describe the raw variables, not the residuals: say so.
+    out$assumptions$name <- paste(out$assumptions$name, "(marginal)")
+    ctab <- out$alternative_tests$correlation_table; ctab$method <- paste(ctab$method, "(marginal)")
+    out$alternative_tests$correlation_table <- ctab
     out$alternative_tests <- c(list(marginal = out$primary_test), out$alternative_tests)
     out$primary_test <- add_null_hypothesis(safe_tidy_htest(pc, lab), h0p)
     out$primary_test$conf.level <- 1 - alpha
     out$recommended$test <- lab
-    out$effect_size <- .bt(name = paste0(lab, " r"), estimate = unname(pc$estimate),
-                           magnitude = magnitude_cramers_v(abs(unname(pc$estimate))))
+    out$effect_size <- .bt(name = paste0("Partial ", COR_EFFECT[[chosen]], given), estimate = unname(pc$estimate),
+                           magnitude = magnitude_r(unname(pc$estimate), chosen))
     if (plot) {
       # Added-variable view: the partial correlation is the correlation of these two residual sets.
       rk <- function(v) if (chosen == "spearman") rank(v) else v
@@ -105,6 +129,16 @@ testcorrelation <- function(formula, data, y = NULL, method = c("pearson", "spea
   }
   out$interpretation <- make_report(out, alpha)
   out
+}
+
+COR_EFFECT <- c(pearson = "Pearson's r", spearman = "Spearman's rho", kendall = "Kendall's tau")
+
+h0_cor <- function(x, y, alternative = "two.sided", given = NULL) {
+  g <- if (length(given)) paste0(" given ", given) else ""
+  switch(alternative,
+         two.sided = paste0("H0: the correlation between ", x, " and ", y, g, " is 0."),
+         greater = paste0("H0: the correlation between ", x, " and ", y, g, " is 0 or negative (H1: positive)."),
+         less = paste0("H0: the correlation between ", x, " and ", y, g, " is 0 or positive (H1: negative)."))
 }
 
 iqr_outlier_assumption <- function(data, vars) {
@@ -134,8 +168,11 @@ iqr_outlier_flags <- function(data, vars) {
 #' Test a correlation matrix
 #' @param data A data frame.
 #' @param vars Numeric columns.
-#' @param method Correlation method.
+#' @param method Correlation method: `"pearson"` (default since 1.3.0, as in
+#'   [testcorrelation()]; it was `"spearman"`), `"spearman"` or `"kendall"`.
 #' @param alpha Significance level.
+#' @param p.adjust.method Multiplicity adjustment of the pairwise p values,
+#'   one of [stats::p.adjust.methods]; default `"BH"` (Benjamini-Hochberg).
 #' @param plot Logical; include a ggplot object.
 #' @param na.rm Logical; remove missing values.
 #' @param covariates Optional character vector of columns to partial out of
@@ -147,16 +184,20 @@ iqr_outlier_flags <- function(data, vars) {
 #' correlation matrix, pairwise p-value table, maximum absolute correlation as
 #' an effect-size summary, optional heatmap `ggplot`, original call, and report
 #' text. The pairwise results (one row per variable pair: `var1`, `var2`,
-#' `estimate`, raw `p`, pairwise-complete `n`, and Benjamini-Hochberg adjusted
-#' `p.adj`) are in `$posthoc`, and also in
-#' `$alternative_tests$correlation_table`; the matrix is in
-#' `$alternative_tests$correlation_matrix`. `$primary_test` is only a summary:
-#' its `p.value` is the smallest unadjusted pairwise p-value and its
-#' `statistic` is `NA`. Use `$posthoc$p.adj` for inference on single pairs.
+#' `estimate`, raw `p`, pairwise-complete `n`, and adjusted `p.adj`) are in
+#' `$posthoc`, and also in `$alternative_tests$correlation_table`; the matrix
+#' is in `$alternative_tests$correlation_matrix`. `$primary_test` is only a
+#' summary: its `p.value` is the smallest adjusted pairwise p-value (so
+#' `summary()`'s decision is the adjusted one) and its `statistic` is `NA`.
+#' Use `$posthoc$p.adj` for inference on single pairs. The effect size is
+#' the largest absolute correlation, labelled with the correlation cut-offs
+#' of [testcorrelation()].
 #' @export
-testcorrelationmatrix <- function(data, vars, method = c("spearman", "pearson", "kendall"), alpha = 0.05, plot = TRUE,
-                                  na.rm = TRUE, covariates = NULL) {
-  method <- match.arg(method)
+testcorrelationmatrix <- function(data, vars, method = c("pearson", "spearman", "kendall"), alpha = 0.05, plot = TRUE,
+                                  na.rm = TRUE, covariates = NULL, p.adjust.method = "BH") {
+  method <- match.arg(method); pam <- match.arg(p.adjust.method, stats::p.adjust.methods)
+  pal <- c(BH = "Benjamini-Hochberg", fdr = "Benjamini-Hochberg", BY = "Benjamini-Yekutieli", holm = "Holm",
+           hochberg = "Hochberg", hommel = "Hommel", bonferroni = "Bonferroni", none = "no")[[pam]]
   vars <- tidyselect_names(data, {{ vars }})
   warn_if_screening_workflow("correlation_matrix")
   df <- drop_missing(data, vars, na.rm = na.rm)
@@ -184,16 +225,17 @@ testcorrelationmatrix <- function(data, vars, method = c("spearman", "pearson", 
     mat[] <- 1
     for (i in seq_len(nrow(long))) mat[long$var1[i], long$var2[i]] <- mat[long$var2[i], long$var1[i]] <- long$estimate[i]
   }
-  long$p.adj <- stats::p.adjust(long$p, method = "BH")
-  long$p.adjust.method <- "BH"
+  long$p.adj <- stats::p.adjust(long$p, method = pam)
+  long$p.adjust.method <- pam
   n_sig_adj <- sum(long$p.adj < alpha, na.rm = TRUE)
   assumptions <- assumption_checks(
     assumption_check("Variable types", "acceptable", "All selected variables should be numeric or ordinal."),
     assumption_check("Pairwise missing data", "acceptable", "Pairwise complete observations are used for each correlation."),
     assumption_check(
       "Multiple testing correction", "acceptable",
-      paste0(n_sig_adj, " of ", nrow(long), " pairwise correlation(s) remain significant after Benjamini-Hochberg adjustment (see the `p.adj` column)."),
-      method = "Benjamini-Hochberg (BH)"
+      paste0(n_sig_adj, " of ", nrow(long), " pairwise correlation(s) remain significant after ", pal,
+             " adjustment (see the `p.adj` column)."),
+      method = paste0(pal, " (", pam, ")")
     )
   )
   plt <- if (plot) {
@@ -210,9 +252,16 @@ testcorrelationmatrix <- function(data, vars, method = c("spearman", "pearson", 
       tftheme()
   } else NULL
   method_label <- title_case_method(paste(method, "correlation matrix"))
-  primary <- .bt(method = method_label, statistic = NA_real_, parameter = NA_real_, p.value = min(long$p, na.rm = TRUE))
-  out <- new_testflow("correlation_matrix", "correlation matrix", paste(vars, collapse = ", "), data = df, descriptives = descriptives_numeric(df, vars), assumptions = assumptions, recommended = list(test = method_label), primary_test = primary, alternative_tests = list(correlation_matrix = mat, correlation_table = long), posthoc = long, effect_size = .bt(name = "Maximum absolute r", estimate = max(abs(long$estimate), na.rm = TRUE), magnitude = magnitude_cramers_v(max(abs(long$estimate), na.rm = TRUE))), plot = plt, call = match.call(), subclass = "correlation_matrix")
-  out$interpretation <- make_report(out, alpha)
+  primary <- .bt(method = paste0(method_label, " (smallest ", pam, "-adjusted pairwise p)"), statistic = NA_real_,
+                 parameter = NA_real_, p.value = min(long$p.adj, na.rm = TRUE))
+  mx <- max(abs(long$estimate), na.rm = TRUE)
+  eff <- .bt(name = paste("Maximum absolute", sub("'s", "", COR_EFFECT[[method]], fixed = TRUE)), estimate = mx,
+             magnitude = magnitude_r(mx, method))
+  out <- new_testflow("correlation_matrix", "correlation matrix", paste(vars, collapse = ", "), data = df, descriptives = descriptives_numeric(df, vars), assumptions = assumptions, recommended = list(test = method_label), primary_test = primary, alternative_tests = list(correlation_matrix = mat, correlation_table = long), posthoc = long, effect_size = eff, plot = plt, call = match.call(), subclass = "correlation_matrix")
+  out$interpretation <- paste0("The correlation matrix workflow for ", out$outcome, " reported ", nrow(long),
+                               " pairwise correlations using ", method_label, "; ", n_sig_adj, " of them had ", pal,
+                               "-adjusted p < ", alpha, " (smallest adjusted ", pstr(primary$p.value),
+                               "). The strongest absolute correlation was ", format_stat(mx), " (", eff$magnitude, ").")
   out
 }
 
@@ -271,13 +320,17 @@ select_names <- function(data, quo) {
 }
 
 # Partial correlation as an htest: correlation of residuals on the covariates (on ranks for Spearman).
-partial_cor <- function(x, y, z, method = "pearson", alpha = 0.05) {
+partial_cor <- function(x, y, z, method = "pearson", alpha = 0.05, alternative = "two.sided") {
   rk <- function(v) if (method == "spearman") rank(v) else v
   Z <- stats::model.matrix(~ ., data.frame(lapply(z, function(v) if (is.numeric(v)) rk(v) else v)))
   r <- stats::cor(stats::lm.fit(Z, rk(x))$residuals, stats::lm.fit(Z, rk(y))$residuals)
   n <- length(x); k <- ncol(Z) - 1; df <- n - 2 - k; tt <- r * sqrt(df / (1 - r^2))
-  ci <- tanh(atanh(r) + c(-1, 1) * stats::qnorm(1 - alpha / 2) / sqrt(n - 3 - k))
-  structure(list(statistic = c(t = tt), parameter = c(df = df), p.value = 2 * stats::pt(-abs(tt), df),
-                 estimate = c(cor = r), conf.int = structure(ci, conf.level = 1 - alpha), alternative = "two.sided",
+  se <- 1 / sqrt(n - 3 - k); z1 <- stats::qnorm(1 - alpha)
+  ci <- switch(alternative, two.sided = tanh(atanh(r) + c(-1, 1) * stats::qnorm(1 - alpha / 2) * se),
+               greater = c(tanh(atanh(r) - z1 * se), 1), less = c(-1, tanh(atanh(r) + z1 * se)))
+  p <- switch(alternative, two.sided = 2 * stats::pt(-abs(tt), df), greater = stats::pt(tt, df, lower.tail = FALSE),
+              less = stats::pt(tt, df))
+  structure(list(statistic = c(t = tt), parameter = c(df = df), p.value = p,
+                 estimate = c(cor = r), conf.int = structure(ci, conf.level = 1 - alpha), alternative = alternative,
                  method = paste0("Partial ", method, " correlation")), class = "htest")
 }

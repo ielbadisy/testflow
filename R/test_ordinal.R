@@ -23,6 +23,26 @@ brant_test <- function(f, df, y) {
       p.value = stats::pchisq(rows[, 1], rows[, 2], lower.tail = FALSE))
 }
 
+# Log likelihood of the non-proportional cumulative logit, logit P(Y <= j) = a_j - x'b_j, by nlminb from the
+# proportional odds estimates of `fit` (b_j = b). Crossing cumulative probabilities give an infinite deviance,
+# which nlminb steps back from; NA when the optimum is not reached.
+npo_loglik <- function(fit, X, y) {
+  y <- as.integer(y); J <- max(y); K <- ncol(X); n <- nrow(X); m <- seq_len(J - 1)
+  W0 <- outer(y, m, "==") - outer(y, m + 1, "==")
+  pr <- function(th) {
+    F <- cbind(0, stats::plogis(sweep(-X %*% matrix(th[-m], K), 2, th[m], "+")), 1)
+    list(F = F, p = F[cbind(seq_len(n), y + 1)] - F[cbind(seq_len(n), y)])
+  }
+  nll <- function(th) { p <- pr(th)$p; if (any(p <= 0)) Inf else -sum(log(p)) }
+  gr <- function(th) {
+    z <- pr(th); f <- z$F[, m + 1] * (1 - z$F[, m + 1]); W <- f * W0 / z$p
+    c(-colSums(W), as.vector(crossprod(X, W)))
+  }
+  o <- stats::nlminb(c(fit$zeta, rep(stats::coef(fit), J - 1)), nll, gr,
+                     control = list(eval.max = 2000, iter.max = 1000))
+  if (o$convergence == 0) -o$objective else NA_real_
+}
+
 # Wald table on the log scale and exponentiated.
 wald_tab <- function(term, est, se, alpha, ename, extra = NULL) {
   z <- stats::qnorm(1 - alpha / 2)
@@ -46,8 +66,11 @@ wald_tab <- function(term, est, se, alpha, ename, extra = NULL) {
 #' @param data A data frame.
 #' @param potest Proportional odds check: `"brant"` (default; Brant Wald
 #'   test, omnibus and per coefficient) or `"lr"` (likelihood-ratio test of
-#'   the proportional odds model against the multinomial logit, which
-#'   relaxes every slope).
+#'   the proportional odds model against the non-proportional cumulative
+#'   logit, which lets every slope vary across cut-points; the first model
+#'   is nested in the second, so the statistic is chi-square on
+#'   \eqn{(J - 2)K} df). Before 1.3.0 `"lr"` compared against the
+#'   multinomial logit, in which the proportional odds model is not nested.
 #' @param alpha Significance level.
 #' @param plot Logical; include a ggplot object.
 #' @param na.rm Logical; remove missing values.
@@ -55,14 +78,22 @@ wald_tab <- function(term, est, se, alpha, ename, extra = NULL) {
 #'   predictors, for example `c(age = 10)` to plot the odds ratio per 10
 #'   years, \eqn{e^{10\beta}}. Only the plot changes; tables stay per unit.
 #' @param labels,unitlabels Optional plot labels, see
-#'   [testlogisticregression()].
+#'   [testlogisticregression()]. An interaction coefficient is scaled by
+#'   the product of the units of its components.
+#' @param term Optional character vector of term labels naming the
+#'   coefficient(s) of the question; their likelihood-ratio test becomes the
+#'   primary result and the omnibus test moves to
+#'   `$alternative_tests$omnibus`. See [testlogisticregression()]. Default
+#'   `NULL` keeps the omnibus test.
 #' @return A `testflow` object with class `testflow_ordinal_regression`.
-#'   `$primary_test` is the LR test of all slopes (`statistic`, `parameter`,
+#'   `$primary_test` is the LR test of all slopes (or of `term`) (`statistic`, `parameter`,
 #'   `p.value`). `$alternative_tests` has `coefficients` (log odds, Wald
 #'   SE, z, p, CI), `odds_ratios` (`odds_ratio`, `conf.low`, `conf.high`),
 #'   `thresholds` (cut-points \eqn{\zeta_j}) and `proportional_odds` (Brant
-#'   rows `Omnibus` and one per coefficient, or the LR row). `$effect_size`
-#'   is McFadden's pseudo \eqn{R^2}; the fit is in `$model`.
+#'   rows `Omnibus` and one per coefficient, or the LR row) and `terms` (LR
+#'   test of each term). `$effect_size` is McFadden's pseudo \eqn{R^2},
+#'   with no magnitude label (see [testlogisticregression()]); the fit is in
+#'   `$model`.
 #' @details
 #' The model is \eqn{\mathrm{logit}\,P(Y \le j) = \zeta_j - x^\top\beta},
 #' so \eqn{e^{\beta_k}} is the odds ratio for a higher rather than lower
@@ -72,6 +103,13 @@ wald_tab <- function(term, est, se, alpha, ename, extra = NULL) {
 #' `brant::brant()`; the omnibus row can differ slightly because brant
 #' copies the upper covariance blocks below the diagonal without
 #' transposing them, while this function keeps the matrix symmetric.
+#'
+#' `potest = "lr"` fits the non-proportional cumulative logit
+#' \eqn{\mathrm{logit}\,P(Y \le j) = \zeta_j - x^\top\beta_j} by maximum
+#' likelihood (the same model as `VGAM::vglm(family = cumulative(parallel =
+#' FALSE))`) and compares it with the proportional odds fit. The fitted
+#' cumulative probabilities of that model can cross; the test is then not
+#' available and the check says so.
 #' @references
 #' McCullagh P. Regression models for ordinal data. *JRSS B*.
 #' 1980;42:109-142.
@@ -85,44 +123,49 @@ wald_tab <- function(term, est, se, alpha, ename, extra = NULL) {
 #' }
 #' @export
 testordinalregression <- function(formula, data, potest = c("brant", "lr"), alpha = 0.05, plot = TRUE, na.rm = TRUE,
-                                  units = NULL, labels = NULL, unitlabels = NULL) {
+                                  units = NULL, labels = NULL, unitlabels = NULL, term = NULL) {
   if (!requireNamespace("MASS", quietly = TRUE)) stop("Package `MASS` is required.", call. = FALSE)
   potest <- match.arg(potest); v <- reg_vars(formula)
   df <- drop_missing(data, c(v$y, v$x), na.rm = na.rm)
   df[[v$y]] <- droplevels(as.factor(df[[v$y]]))
   if (nlevels(df[[v$y]]) < 3) stop("`", v$y, "` needs at least three ordered levels.", call. = FALSE)
   fit <- MASS::polr(v$f, data = df, Hess = TRUE)
+  refit <- function(f) MASS::polr(f, data = df, Hess = TRUE)
   null_fit <- MASS::polr(stats::update(v$f, . ~ 1), data = df, Hess = TRUE)
   se <- sqrt(diag(stats::vcov(fit))); b <- stats::coef(fit); p <- length(b)
   wt <- wald_tab(names(b), b, se[seq_len(p)], alpha, "odds_ratio")
   thr <- .bt(threshold = names(fit$zeta), estimate = unname(fit$zeta), std.error = unname(se[-seq_len(p)]))
   lr <- 2 * (as.numeric(stats::logLik(fit)) - as.numeric(stats::logLik(null_fit)))
   po <- if (potest == "brant") brant_test(v$f, df, df[[v$y]]) else {
-    if (!requireNamespace("nnet", quietly = TRUE)) stop("Package `nnet` is required for potest = \"lr\".", call. = FALSE)
-    mn <- nnet::multinom(v$f, data = df, trace = FALSE, maxit = 1000)
-    st <- 2 * (as.numeric(stats::logLik(mn)) - as.numeric(stats::logLik(fit))); dd <- mn$edf - fit$edf
-    .bt(term = "Omnibus (LR vs multinomial)", statistic = st, parameter = dd, p.value = stats::pchisq(st, dd, lower.tail = FALSE))
+    st <- 2 * (npo_loglik(fit, stats::model.matrix(v$f, df)[, -1, drop = FALSE], df[[v$y]]) - as.numeric(stats::logLik(fit)))
+    dd <- p * (nlevels(df[[v$y]]) - 2)
+    .bt(term = "Omnibus (LR vs non-proportional cumulative logit)", statistic = st, parameter = dd,
+        p.value = stats::pchisq(st, dd, lower.tail = FALSE))
   }
   pop <- po$p.value[1]
-  po_check <- assumption_check("Proportional odds", if (pop >= alpha) "acceptable" else "not acceptable",
-                               if (pop >= alpha) "No evidence that slopes differ across cut-points." else
-                                 "Slopes differ across cut-points; consider a partial proportional odds or multinomial model.",
-                               method = if (potest == "brant") "Brant test" else "LR test vs multinomial logit",
+  k <- if (is.na(pop)) 1 else if (pop >= alpha) 2 else 3
+  po_check <- assumption_check("Proportional odds", c("not checked", "acceptable", "not acceptable")[k],
+                               c("The non-proportional cumulative logit did not converge; use potest = \"brant\".",
+                                 "No evidence that slopes differ across cut-points.",
+                                 "Slopes differ across cut-points; consider a partial proportional odds or multinomial model.")[k],
+                               method = if (potest == "brant") "Brant test" else "LR test vs non-proportional cumulative logit",
                                statistic = po$statistic[1], p_value = pop)
-  primary <- .bt(method = "Ordinal logistic regression (likelihood-ratio test)", statistic = lr, parameter = p,
-                 p.value = stats::pchisq(lr, p, lower.tail = FALSE))
-  h0 <- paste0("H0: none of ", paste(v$x, collapse = ", "), " are associated with ", v$y, " (all cumulative log-odds slopes equal 0).")
-  plt <- if (plot) ratio_plot(wt$log, paste0("Cumulative odds ratio, ", 100 * (1 - alpha), "% CI (log scale)"), v$x, units,
-                              subtitle = paste0("Likelihood-ratio test, ", pstr(primary$p.value)), labels = labels,
+  omni <- .bt(method = "Ordinal logistic regression (likelihood-ratio test)", statistic = lr, parameter = p,
+              p.value = stats::pchisq(lr, p, lower.tail = FALSE))
+  q <- reg_question(fit, term, refit, "Ordinal logistic regression", "likelihood-ratio test", omni, v$y,
+                    "cumulative log-odds slopes")
+  plt <- if (plot) ratio_plot(wt$log, paste0("Cumulative odds ratio, ", 100 * (1 - alpha), "% CI (log scale)"), v$x,
+                              unitsx(units, wt$log$term), subtitle = reg_subtitle(q), labels = labels,
                               unitlabels = unitlabels) else NULL
   out <- new_testflow("ordinal_regression", "ordinal logistic regression", v$y, paste(v$x, collapse = ", "), data = df,
                       descriptives = descriptives_categorical(df, v$y),
-                      assumptions = assumption_checks(check_independence_note(), po_check, check_multicollinearity(fit)),
+                      assumptions = assumption_checks(check_independence_note(), po_check, check_multicollinearity(fit, refit)),
                       recommended = list(test = "Ordinal logistic regression (proportional odds)",
                                          rationale = "Ordered categorical outcome; one odds ratio per predictor across all cut-points."),
-                      primary_test = add_null_hypothesis(primary, h0),
-                      alternative_tests = list(coefficients = wt$log, odds_ratios = wt$exp, thresholds = thr, proportional_odds = po),
-                      effect_size = mcfadden_r2_glm(fit, null_fit), plot = plt, call = match.call(), subclass = "ordinal_regression")
+                      primary_test = q$primary,
+                      alternative_tests = c(list(coefficients = wt$log, odds_ratios = wt$exp, thresholds = thr,
+                                                 proportional_odds = po, terms = reg_termtab(fit, refit)), q$alt),
+                      effect_size = mcfadden_r2(fit, null_fit), plot = plt, call = match.call(), subclass = "ordinal_regression")
   out$model <- fit
   out$interpretation <- make_report(out, alpha)
   out
@@ -131,8 +174,8 @@ testordinalregression <- function(formula, data, potest = c("brant", "lr"), alph
 #' Multinomial logistic regression workflow
 #'
 #' Fits a baseline-category logit model with `nnet::multinom()` and reports
-#' relative risk ratios with Wald intervals and the likelihood-ratio test
-#' against the null model.
+#' relative risk ratios with Wald intervals, the likelihood-ratio test
+#' against the null model and one likelihood-ratio test per predictor.
 #'
 #' @param formula A formula such as `outcome ~ x1 + x2`. The first level of
 #'   the outcome is the baseline category.
@@ -144,11 +187,20 @@ testordinalregression <- function(formula, data, potest = c("brant", "lr"), alph
 #'   predictors (see [testordinalregression()]).
 #' @param labels,unitlabels Optional plot labels, see
 #'   [testlogisticregression()].
+#' @param term Optional character vector of term labels naming the
+#'   coefficient(s) of the question; their likelihood-ratio test becomes the
+#'   primary result and the omnibus test moves to
+#'   `$alternative_tests$omnibus`. See [testlogisticregression()]. Default
+#'   `NULL` keeps the omnibus test.
 #' @return A `testflow` object with class `testflow_multinomial_regression`.
-#'   `$primary_test` is the LR test of all slopes. `$alternative_tests` has
-#'   `coefficients` (log scale, one row per `y.level` and `term`, Wald SE,
-#'   z, p, CI) and `relative_risk_ratios` (`rrr`, `conf.low`, `conf.high`).
-#'   `$effect_size` is McFadden's pseudo \eqn{R^2}; the fit is in `$model`.
+#'   `$primary_test` is the LR test of all slopes (or of `term`).
+#'   `$alternative_tests` has `coefficients` (log scale, one row per
+#'   `y.level` and `term`, Wald SE, z, p, CI), `relative_risk_ratios`
+#'   (`rrr`, `conf.low`, `conf.high`) and `terms`, the LR test of each term
+#'   against the model without it, on \eqn{(J - 1)} df per coefficient (all
+#'   baseline-category slopes of the term at once). `$effect_size` is
+#'   McFadden's pseudo \eqn{R^2}, with no magnitude label; the fit is in
+#'   `$model`.
 #' @details
 #' For each non-baseline category \eqn{j},
 #' \eqn{\log\{P(Y = j)/P(Y = 1)\} = \alpha_j + x^\top\beta_j}, and
@@ -165,25 +217,27 @@ testordinalregression <- function(formula, data, potest = c("brant", "lr"), alph
 #' }
 #' @export
 testmultinomialregression <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE, units = NULL,
-                                      labels = NULL, unitlabels = NULL) {
+                                      labels = NULL, unitlabels = NULL, term = NULL) {
   if (!requireNamespace("nnet", quietly = TRUE)) stop("Package `nnet` is required.", call. = FALSE)
   v <- reg_vars(formula)
   df <- drop_missing(data, c(v$y, v$x), na.rm = na.rm)
   df[[v$y]] <- droplevels(as.factor(df[[v$y]]))
   if (nlevels(df[[v$y]]) < 3) stop("`", v$y, "` needs at least three levels; use testlogisticregression() for two.", call. = FALSE)
   fit <- nnet::multinom(v$f, data = df, trace = FALSE, Hess = TRUE, maxit = 1000)
+  refit <- function(f) nnet::multinom(f, data = df, trace = FALSE, maxit = 1000)
   null_fit <- nnet::multinom(stats::update(v$f, . ~ 1), data = df, trace = FALSE, maxit = 1000)
   b <- stats::coef(fit); se <- matrix(sqrt(diag(stats::vcov(fit))), nrow(b), byrow = TRUE)
   wt <- wald_tab(rep(colnames(b), nrow(b)), as.vector(t(b)), as.vector(t(se)), alpha, "rrr",
                  extra = .bt(y.level = rep(rownames(b), each = ncol(b))))
   lr <- 2 * (as.numeric(stats::logLik(fit)) - as.numeric(stats::logLik(null_fit))); dd <- fit$edf - null_fit$edf
-  primary <- .bt(method = "Multinomial logistic regression (likelihood-ratio test)", statistic = lr, parameter = dd,
-                 p.value = stats::pchisq(lr, dd, lower.tail = FALSE))
-  h0 <- paste0("H0: none of ", paste(v$x, collapse = ", "), " are associated with ", v$y, " (all baseline-category slopes equal 0).")
+  omni <- .bt(method = "Multinomial logistic regression (likelihood-ratio test)", statistic = lr, parameter = dd,
+              p.value = stats::pchisq(lr, dd, lower.tail = FALSE))
+  q <- reg_question(fit, term, refit, "Multinomial logistic regression", "likelihood-ratio test", omni, v$y,
+                    "baseline-category slopes")
   rrr <- wt$exp[wt$exp$term != "(Intercept)", ]
   plt <- if (plot) ratio_plot(wt$log, paste0("Relative risk ratio vs ", levels(df[[v$y]])[1], ", ", 100 * (1 - alpha),
-                                            "% CI (log scale)"), v$x, units,
-                              subtitle = paste0("Likelihood-ratio test, ", pstr(primary$p.value)), labels = labels,
+                                            "% CI (log scale)"), v$x, unitsx(units, wt$log$term),
+                              subtitle = reg_subtitle(q), labels = labels,
                               unitlabels = unitlabels) else NULL
   out <- new_testflow("multinomial_regression", "multinomial logistic regression", v$y, paste(v$x, collapse = ", "), data = df,
                       descriptives = descriptives_categorical(df, v$y),
@@ -193,9 +247,10 @@ testmultinomialregression <- function(formula, data, alpha = 0.05, plot = TRUE, 
                       recommended = list(test = "Multinomial logistic regression",
                                          rationale = paste0("Unordered outcome with ", nlevels(df[[v$y]]), " categories; baseline ",
                                                             levels(df[[v$y]])[1], ".")),
-                      primary_test = add_null_hypothesis(primary, h0),
-                      alternative_tests = list(coefficients = wt$log, relative_risk_ratios = wt$exp),
-                      effect_size = mcfadden_r2_glm(fit, null_fit), plot = plt, call = match.call(),
+                      primary_test = q$primary,
+                      alternative_tests = c(list(coefficients = wt$log, relative_risk_ratios = wt$exp,
+                                                 terms = reg_termtab(fit, refit)), q$alt),
+                      effect_size = mcfadden_r2(fit, null_fit), plot = plt, call = match.call(),
                       subclass = "multinomial_regression")
   out$model <- fit
   out$interpretation <- make_report(out, alpha)
