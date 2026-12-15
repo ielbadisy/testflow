@@ -13,5 +13,5 @@ test_that("testpairedcategorical exposes the continuity correction and counts di
   expect_equal(y$primary_test$statistic, (15 - 5)^2 / 20)
   disc <- x$assumptions[x$assumptions$name == "Discordant pairs", ]
   expect_match(disc$details, "discordant = 20", fixed = TRUE)
-  expect_equal(x$effect_size$estimate, 20)
+  expect_equal(x$effect_size$estimate, c((15 - 5) / 100, 3))
 })

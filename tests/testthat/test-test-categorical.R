@@ -3,7 +3,7 @@ test_that("testcategorical builds table and computes Cramer's V", {
   z <- testcategorical(dat, x, y)
   expect_s3_class(z, "testflow_categorical")
   expect_equal(z$recommended$test, "Chi-square test of independence")
-  expect_equal(z$effect_size$name, "Cramer's V")
+  expect_match(z$effect_size$name, "^Risk difference"); expect_equal(z$alternative_tests$cramers_v$name, "Cramer's V")
   f <- testcategorical(x ~ y, data = dat)
   expect_s3_class(f, "testflow_categorical")
 })
