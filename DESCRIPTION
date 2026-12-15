@@ -63,6 +63,12 @@ Suggests:
     DescTools,
     nnet,
     tableone,
-    pwr
+    pwr,
+    carData,
+    caret,
+    HSAUR3,
+    powerSurvEpi,
+    vcd,
+    WRS2
 Config/testthat/edition: 3
 VignetteBuilder: knitr
