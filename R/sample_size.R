@@ -2054,6 +2054,7 @@ plot.sample_size <- function(x, type = c("both", "curve", "summary"), vary = NUL
                       "normal approximation" = "Power curve: normal approximation scaled to the computed sample size.",
                       "noncentral t" = "Power curve: exact noncentral t.",
                       "noncentral chi-square" = "Power curve: exact noncentral chi-square.",
+                      "noncentral F" = "Power curve: exact noncentral F.",
                       "kappa" = "Power curve: design formula of the kappa test.",
                       "icc" = "Power curve: normal approximation of the ICC F test."),
                     x = cd$n_label[1], y = "Power") +
