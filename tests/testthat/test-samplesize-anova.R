@@ -23,3 +23,10 @@ test_that("samplesizeanova methods and errors", {
   expect_error(samplesizeanova(f = 0.25), "k")
   expect_error(samplesizeanova(means = c(2, 2), sd = 1), "distinct")
 })
+
+test_that("samplesizeanova from means keeps its inputs for plot(vary = )", {
+  x <- samplesizeanova(means = c(10, 12, 15), sd = 6)
+  expect_null(x$inputs$f); expect_null(x$inputs$k)
+  g <- plot(x, vary = list(sd = c(5, 6, 7)))
+  expect_s3_class(g, "ggplot"); expect_equal(length(unique(g$data$v)), 3)
+})
