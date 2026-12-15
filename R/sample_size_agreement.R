@@ -9,6 +9,10 @@
 #' @param props Anticipated marginal category proportions, common to both
 #'   raters (summing to 1). A single value `p` means two categories with
 #'   proportions `c(1 - p, p)`. Default `0.5`.
+#' @param weights `"unweighted"` (default, Cohen's kappa), `"linear"` or
+#'   `"quadratic"` (weighted kappa for ordered categories, in the order of
+#'   `props`; the weights of `vcd::Kappa()` `"Equal-Spacing"` and
+#'   `"Fleiss-Cohen"`). With two categories all three are the same.
 #' @param alpha Type I error rate (two-sided CI coverage is `1 - alpha`).
 #' @param power Target power (power planning only).
 #' @param alternative `"two.sided"` (default) or `"one.sided"` (power planning).
@@ -27,6 +31,18 @@
 #' \eqn{\kappa}. The large-sample variance \eqn{V(\kappa)/n} of
 #' \eqn{\hat\kappa} is that of Fleiss, Cohen & Everitt (1969) evaluated on this
 #' table (the variance used for the interval in [testagreement()]).
+#'
+#' Weighted kappa: with agreement weights \eqn{w_{ij}} (\eqn{w_{ii} = 1};
+#' linear \eqn{1 - |i-j|/(c-1)}, quadratic \eqn{1 - (i-j)^2/(c-1)^2}),
+#' \eqn{p_e = \sum w_{ij}\pi_i\pi_j}, \eqn{\bar w_{i.} = \sum_j \pi_j w_{ij}} and
+#' \eqn{\bar w_{.j} = \sum_i \pi_i w_{ij}}, the same table has weighted kappa
+#' \eqn{\kappa} and
+#' \deqn{V(\kappa) = \frac{\sum_{ij} p_{ij}\{w_{ij} - (\bar w_{i.} + \bar w_{.j})(1-\kappa)\}^2 -
+#' \{\kappa - p_e(1-\kappa)\}^2}{(1-p_e)^2}}
+#' (Fleiss, Cohen & Everitt 1969; the variance of `vcd::Kappa()`), which
+#' reduces to the unweighted one for \eqn{w_{ij} = [i = j]}. The model puts
+#' the agreement beyond chance on the diagonal only; disagreements are
+#' spread as under independence.
 #'
 #' Precision: \eqn{n = z_{1-\alpha/2}^2 V(\kappa) / w^2}.
 #'
@@ -54,11 +70,12 @@
 #' @examples
 #' samplesizekappa(kappa = 0.7, width = 0.1, props = 0.3)
 #' samplesizekappa(kappa = 0.6, kappa0 = 0.4, props = 0.3, power = 0.8)
+#' samplesizekappa(kappa = 0.7, width = 0.1, props = c(0.2, 0.3, 0.3, 0.2), weights = "quadratic")
 #' @export
-samplesizekappa <- function(kappa, kappa0 = NULL, width = NULL, props = 0.5, alpha = 0.05, power = 0.80,
-                            alternative = c("two.sided", "one.sided"), method = c("asymptotic", "goodness-of-fit"),
-                            dropout = 0) {
-  alternative <- match.arg(alternative); method <- match.arg(method)
+samplesizekappa <- function(kappa, kappa0 = NULL, width = NULL, props = 0.5, weights = c("unweighted", "linear", "quadratic"),
+                            alpha = 0.05, power = 0.80, alternative = c("two.sided", "one.sided"),
+                            method = c("asymptotic", "goodness-of-fit"), dropout = 0) {
+  alternative <- match.arg(alternative); method <- match.arg(method); weights <- match.arg(weights)
   sample_size_validate_probability(alpha, "alpha"); sample_size_validate_dropout(dropout)
   if (length(props) == 1) props <- c(1 - props, props)
   if (any(props <= 0) || abs(sum(props) - 1) > 1e-8) stop("`props` must be positive and sum to 1.", call. = FALSE)
@@ -67,19 +84,21 @@ samplesizekappa <- function(kappa, kappa0 = NULL, width = NULL, props = 0.5, alp
   chk <- function(k, nm) if (length(k) != 1 || k <= kmin || k >= 1)
     stop("`", nm, "` must lie in (", format_sample_value(kmin), ", 1) for these `props`.", call. = FALSE)
   chk(kappa, "kappa")
-  cats <- paste0(length(props), " categories, proportions ", paste(format_sample_value(props), collapse = ", "))
+  W <- kappaweights(length(props), weights); wk <- if (weights == "unweighted") "kappa" else paste(weights, "weighted kappa")
+  cats <- paste0(length(props), " categories, proportions ", paste(format_sample_value(props), collapse = ", "),
+                 if (weights != "unweighted") paste0(", ", weights, " weights"))
   if (!is.null(width)) {
     sample_size_validate_positive(width, "width")
     if (method != "asymptotic") stop("Precision planning uses `method = \"asymptotic\"`.", call. = FALSE)
     power <- NULL
-    n_raw <- stats::qnorm(1 - alpha / 2)^2 * kappavar(kappa, props) / width^2
+    n_raw <- stats::qnorm(1 - alpha / 2)^2 * kappavar(kappa, props, W) / width^2
     n_adj <- sample_size_apply_dropout(sample_size_round(n_raw), dropout)
     return(sample_size_result(
       endpoint = "agreement (kappa)", design = "two raters", objective = "precision",
       method = "Large-sample variance (Fleiss, Cohen and Everitt)", n = n_raw, n_adjusted = n_adj, n_total = n_adj,
       assumptions = sample_size_assumptions(paste0("Both raters share the marginal distribution: ", cats, "."),
                                             "Wald interval kappa +/- z SE."),
-      report = paste0("Kappa precision sample size was calculated with kappa = ", format_sample_value(kappa),
+      report = paste0("Kappa precision sample size was calculated with ", wk, " = ", format_sample_value(kappa),
                       ", half-width = ", format_sample_value(width), ", ", cats, ", confidence level = ",
                       format_sample_value(1 - alpha), "; required subjects = ", format_sample_count(n_adj), "."),
       plot_data = sample_size_plot_frame("Required subjects", n_raw, n_adj)))
@@ -89,7 +108,7 @@ samplesizekappa <- function(kappa, kappa0 = NULL, width = NULL, props = 0.5, alp
   a <- if (alternative == "two.sided") alpha / 2 else alpha
   za <- stats::qnorm(1 - a); d <- abs(kappa - kappa0)
   if (method == "asymptotic") {
-    v0 <- kappavar(kappa0, props); v1 <- kappavar(kappa, props)
+    v0 <- kappavar(kappa0, props, W); v1 <- kappavar(kappa, props, W)
     n_raw <- ((za * sqrt(v0) + stats::qnorm(power) * sqrt(v1)) / d)^2
     pw <- function(n) stats::pnorm((d * sqrt(n) - za * sqrt(v0)) / sqrt(v1))
     lab <- "Large-sample z test (Fleiss, Cohen and Everitt variance)"
@@ -109,18 +128,23 @@ samplesizekappa <- function(kappa, kappa0 = NULL, width = NULL, props = 0.5, alp
     n = n_raw, n_adjusted = n_adj, n_total = n_adj,
     assumptions = sample_size_assumptions(paste0("Both raters share the marginal distribution: ", cats, "."),
                                           paste0("Null kappa0 = ", format_sample_value(kappa0), ".")),
-    report = paste0("Kappa sample size was calculated with kappa = ", format_sample_value(kappa), " against kappa0 = ",
+    report = paste0("Kappa sample size was calculated with ", wk, " = ", format_sample_value(kappa), " against kappa0 = ",
                     format_sample_value(kappa0), ", ", cats, ", alpha = ", format_sample_value(alpha), " (", alternative,
                     "), power = ", format_sample_value(power), "; required subjects = ", format_sample_count(n_adj), "."),
     plot_data = sample_size_plot_frame("Required subjects", n_raw, n_adj),
     curve_data = sample_size_curve_bundle(n_adj, power, ng, pw(ng * (1 - dropout)), "Subjects", "kappa"))
 }
 
-# n * Var(kappa_hat) on the common-margin table with kappa `k` (Fleiss, Cohen & Everitt 1969).
-kappavar <- function(k, props) {
-  p <- props; pe <- sum(p^2); tab <- (1 - k) * outer(p, p) + k * diag(p, length(p))
-  off <- outer(p, p, "+")^2; diag(off) <- 0
-  (sum(diag(tab) * (1 - 2 * p * (1 - k))^2) + (1 - k)^2 * sum(tab * off) - (k - pe * (1 - k))^2) / (1 - pe)^2
+# n * Var(kappa_hat) on the common-margin table with (weighted) kappa `k`, agreement weights W
+# (Fleiss, Cohen & Everitt 1969; as vcd::Kappa()).
+kappavar <- function(k, props, W = diag(length(props))) {
+  p <- props; pe <- sum(W * outer(p, p)); tab <- (1 - k) * outer(p, p) + k * diag(p, length(p))
+  (sum(tab * (W - outer(drop(W %*% p), drop(crossprod(W, p)), "+") * (1 - k))^2) - (k - pe * (1 - k))^2) / (1 - pe)^2
+}
+
+kappaweights <- function(c, weights) {
+  d <- abs(outer(seq_len(c), seq_len(c), "-")) / (c - 1)
+  switch(weights, unweighted = diag(c), linear = 1 - d, quadratic = 1 - d^2)
 }
 
 #' Sample size for the intraclass correlation (precision or power)
