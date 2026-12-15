@@ -133,9 +133,9 @@ test_that("sample_size dispatches to endpoint-specific helpers", {
 })
 
 test_that("samplesizeclusteradjust matches the design-effect formula exactly", {
-  expect_equal(samplesizeclusteradjust(100, m = 20, rho = 0.02), ceiling(100 * (1 + 19 * 0.02)))
+  expect_equal(samplesizeclusteradjust(100, m = 20, rho = 0.02)$n_per_group[["A"]], ceiling(100 * (1 + 19 * 0.02)))
   expect_equal(
-    samplesizeclusteradjust(100, m = 20, rho = 0.02, cv_m = 0.3),
+    samplesizeclusteradjust(100, m = 20, rho = 0.02, cv_m = 0.3)$n_per_group[["A"]],
     ceiling(100 * (1 + ((1 + 0.3^2) * 20 - 1) * 0.02))
   )
 })

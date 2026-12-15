@@ -171,11 +171,9 @@ test_that("no rare-event warning fires when both expected cells exceed the thres
   )
 })
 
-test_that("Wald method always attaches an approximation warning", {
-  expect_warning(
-    samplesizeprecision(endpoint = "binary", design = "one_sample", width = 0.05, p = 0.30),
-    "Wald"
-  )
+test_that("Wald method warns only when n p or n (1 - p) is small", {
+  expect_warning(samplesizeprecision(endpoint = "binary", design = "one_sample", width = 0.05, p = 0.30), NA)
+  expect_warning(samplesizeprecision(endpoint = "binary", design = "one_sample", width = 0.05, p = 0.02), "Wald")
 })
 
 # ---- Dropout -------------------------------------------------------------------

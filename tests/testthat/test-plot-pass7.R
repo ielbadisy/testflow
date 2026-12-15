@@ -92,5 +92,6 @@ test_that("sample size vary draws one curve per value, exact t power", {
 
 test_that("plotclusteradjust matches samplesizeclusteradjust", {
   p <- plotclusteradjust(120, m = c(10, 20), rho = c(0, 0.05))
-  expect_equal(p$data$n, c(120, samplesizeclusteradjust(120, 10, 0.05), 120, samplesizeclusteradjust(120, 20, 0.05)))
+  expect_equal(p$data$n, c(120, samplesizeclusteradjust(120, 10, 0.05)$n_per_group[[1]], 120,
+                           samplesizeclusteradjust(120, 20, 0.05)$n_per_group[[1]]))
 })
