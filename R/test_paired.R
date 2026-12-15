@@ -61,7 +61,7 @@ testpaired <- function(formula, data, after = NULL, alternative = c("two.sided",
   primary <- if (recommendation == "Paired t-test") ttest else wilcox
   effect <- cohens_d_paired(df[[before_nm]], df[[after_nm]])
   if (recommendation != "Paired t-test") {
-    rb <- rank_biserial_paired(df[[before_nm]], df[[after_nm]]); rb$magnitude <- magnitude_w(rb$estimate)
+    rb <- rank_biserial_paired(df[[before_nm]], df[[after_nm]])
     effect <- .rbind_rows(list(effect, rb))
   }
   long <- .pivot_longer_simple(df, c(before_nm, after_nm), "time", "value")

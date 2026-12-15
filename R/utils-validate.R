@@ -146,10 +146,6 @@ h0_no_association <- function(x, y) {
   paste0("H0: ", x, " and ", y, " are independent.")
 }
 
-h0_no_correlation <- function(x, y) {
-  paste0("H0: the correlation between ", x, " and ", y, " is 0.")
-}
-
 h0_proportion <- function(outcome, p) {
   paste0("H0: the true proportion of ", outcome, " successes equals ", p, ".")
 }

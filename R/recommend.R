@@ -60,10 +60,3 @@ fixed_rationale <- function(method, checks = TRUE) {
   paste0("Fixed test (method = \"", method, "\"), not chosen from the data", if (checks) "; pre-tests are descriptive only", ".")
 }
 
-# Rule behind the chi-square / Fisher choice of testcategorical() (and sumtab()): `expected` is the matrix of
-# expected counts under independence.
-categorical_rationale <- function(expected, threshold = 5) {
-  m <- format(signif(min(expected), 3))
-  if (all(expected >= threshold)) paste0("Chi-square: all expected counts >= ", threshold, " (min ", m, ").")
-  else paste0("Fisher: an expected count < ", threshold, " (min ", m, ").")
-}

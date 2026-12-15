@@ -24,20 +24,6 @@ reporttest <- function(x) {
 }
 
 make_report <- function(x, alpha = 0.05) {
-  if (identical(x$workflow, "correlation_matrix")) {
-    effect <- x$effect_size
-    effect_text <- if (is.null(effect) || nrow(effect) == 0 || is.na(effect$estimate[1]) || is.na(effect$magnitude[1])) {
-      ""
-    } else {
-      paste0(" The strongest absolute correlation was ", format_stat(effect$estimate[1]), " (", effect$magnitude[1], ").")
-    }
-    return(paste0(
-      "The correlation matrix workflow for ", x$outcome %||% "the selected variables",
-      " reported pairwise correlations using ", x$recommended$test %||% x$recommended,
-      "; the smallest pairwise result was ", pstr(primary_p(x)), ".", effect_text
-    ))
-  }
-
   if (identical(x$workflow, "outliers")) {
     n <- primary_statistic(x)
     return(paste0("The outlier workflow flagged ", format_count(n), " ", ifelse(n == 1, "row", "rows"), " for review."))
@@ -55,12 +41,17 @@ make_report <- function(x, alpha = 0.05) {
   p <- primary_p(x)
   method <- x$recommended$test %||% x$recommended
   effect <- x$effect_size
+  eci <- if (!is.null(effect) && nrow(effect) && all(c("conf.low", "conf.high") %in% names(effect)) &&
+             !anyNA(c(effect$conf.low[1], effect$conf.high[1])))
+    paste0(", ", primary_ci_level_text(effect[1, ]), " CI [", format_stat(effect$conf.low[1]), ", ",
+           format_stat(effect$conf.high[1]), "]") else ""
   effect_text <- if (is.null(effect) || nrow(effect) == 0 || is.na(effect$estimate[1])) {
     ""
   } else if (is.na(effect$magnitude[1])) {
-    paste0(" The effect size (", effect$name[1], ") was ", format_stat(effect$estimate[1]), ".")
+    paste0(" The effect size (", effect$name[1], ") was ", format_stat(effect$estimate[1]), eci, ".")
   } else {
-    paste0(" The effect size was ", effect$magnitude[1], " (", effect$name[1], " = ", format_stat(effect$estimate[1]), ").")
+    paste0(" The effect size was ", effect$magnitude[1], " (", effect$name[1], " = ", format_stat(effect$estimate[1]),
+           eci, ").")
   }
   ci <- primary_ci(x)
   ci_text <- if (any(is.na(ci))) "" else paste0(" The ", primary_ci_level_text(x), " confidence interval was [", format_stat(ci[1]), ", ", format_stat(ci[2]), "].")

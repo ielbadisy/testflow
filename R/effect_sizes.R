@@ -41,7 +41,7 @@ cohens_d_paired <- function(before, after) {
 rank_biserial_paired <- function(before, after) {
   d <- after - before; d <- d[!is.na(d) & d != 0]
   rk <- rank(abs(d)); r <- (sum(rk[d > 0]) - sum(rk[d < 0])) / sum(rk)
-  .bt(name = "Matched-pairs rank-biserial r", estimate = r, magnitude = magnitude_cramers_v(abs(r)))
+  .bt(name = "Matched-pairs rank-biserial r", estimate = r, magnitude = magnitude_w(r))
 }
 
 eta_squared_aov <- function(aov_fit, tab = NULL) {
@@ -103,9 +103,4 @@ r_squared_lm <- function(fit) {
 adjusted_r_squared_lm <- function(fit) {
   g <- broom::glance(fit)
   .bt(name = "Adjusted R squared", estimate = g$adj.r.squared, magnitude = magnitude_eta2(g$adj.r.squared))
-}
-
-mcfadden_r2_glm <- function(fit, null_fit) {
-  r2 <- 1 - as.numeric(stats::logLik(fit)) / as.numeric(stats::logLik(null_fit))
-  .bt(name = "McFadden's pseudo R squared", estimate = r2, magnitude = magnitude_eta2(r2))
 }

@@ -103,8 +103,3 @@ test_that("sumtab() stores SMD and p.value as numbers, prints as before", {
   s2 <- capture.output(print(sumtab(~ age | treatment, d, p_value = TRUE, p_digits = 2)))
   expect_match(s2[2], " 0.14 ", fixed = TRUE)
 })
-
-test_that("categorical_rationale() names the chi-square / Fisher rule", {
-  expect_match(categorical_rationale(matrix(c(10, 12, 8, 9), 2)), "^Chi-square: all expected counts >= 5")
-  expect_match(categorical_rationale(matrix(c(10, 12, 3, 9), 2)), "^Fisher: an expected count < 5")
-})

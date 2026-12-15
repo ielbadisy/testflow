@@ -39,7 +39,8 @@
 #' \eqn{z = (O_2 - E_2)/\sqrt{V_{22}}} for the second level; the signed
 #' \eqn{z} is stored in `$primary_test$z` and gives the one-sided p-value
 #' when `alternative` is `"greater"` (\eqn{P(Z > z)}) or `"less"`
-#' (\eqn{P(Z < z)}). The printed statistic stays \eqn{\chi^2_1 = z^2}.
+#' (\eqn{P(Z < z)}). A one-sided test prints the signed \eqn{z}; a two-sided
+#' test prints \eqn{\chi^2_{k-1}}.
 #'
 #' With `rho > 0` the observed and expected counts at each event time are
 #' weighted by \eqn{\hat S(t-)^\rho} (Kaplan-Meier of the pooled sample), the

@@ -98,7 +98,7 @@ testfactorial <- function(formula, data, factors = NULL, alpha = 0.05, type = 2,
     ifelse(levene_test$status[1] == "acceptable", "Variance homogeneity looks reasonable.", "Variance homogeneity may be violated."),
     method = levene_test$method[1],
     statistic = levene_test$statistic[1],
-    p_value = levene_test$p[1],
+    p_value = levene_test$p_value[1],
     details = paste0("Across ", nlevels(cell_df$.cell), " cells of ", paste(factor_nms, collapse = " x "), "; Df1=", levene_test$df1[1], "; Df2=", levene_test$df2[1])
   )
   type_label <- c(`1` = "Type I (sequential)", `2` = "Type II", `3` = "Type III")[[as.character(type)]]

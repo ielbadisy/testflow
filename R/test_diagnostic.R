@@ -115,7 +115,8 @@ testdiagnostic <- function(data, test, reference, alpha = 0.05, plot = TRUE, na.
   acc_test <- stats::binom.test(tp + tn, n, p = nir, alternative = "greater")
   # Number correct as the statistic, one-sided p, and the two-sided accuracy interval of the table (as caret).
   primary <- .bt(method = "Accuracy vs. no-information rate (one-sided exact binomial test, statistic = number correct)",
-                 statistic = tp + tn, trials = n, estimate = accuracy, nir = nir, p.value = acc_test$p.value,
+                 statistic = tp + tn, statistic.label = "number correct", trials = n, estimate = accuracy, nir = nir,
+                 p.value = acc_test$p.value,
                  conf.low = acc_ci[1], conf.high = acc_ci[2], alternative = "greater")
   h0 <- paste0("H0: accuracy does not exceed the no-information rate (", format_stat(nir), ").")
   tg <- list(Sensitivity = c(se0, tp, tp + fn), Specificity = c(sp0, tn, tn + fp))

@@ -60,11 +60,6 @@ cochran_q_test <- function(mat) {
   )
 }
 
-cochran_q_effect_size <- function(test, n, k) {
-  w <- unname(test$statistic) / (n * (k - 1))
-  .bt(name = "Cochran Q Kendall's W", estimate = w, magnitude = magnitude_w(w))
-}
-
 # Greenhouse-Geisser and Huynh-Feldt epsilon from the complete wide matrix (one row per subject), using
 # the residual covariance of lm(M ~ between) on orthonormal within contrasts. HF uses the same
 # formula as anova.mlm() and car::Anova(): ((n + 1) p GG - 2) / (p (n - p GG)), n = residual df.
