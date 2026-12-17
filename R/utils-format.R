@@ -125,6 +125,9 @@ magnitude_icc <- function(icc) {
   ))
 }
 
+balance_decision <- function(x) with(x$primary_test, paste0(
+  n_above, " of ", n_covariates, " covariates above the threshold of ", threshold, "."))
+
 significance_decision <- function(p, alpha = 0.05) {
   if (is.na(p)) {
     "No decision because the p-value is unavailable."

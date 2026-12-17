@@ -381,6 +381,7 @@ testmultinomial(cardio, treatment)
 testcorrelation(sbp_3m ~ age, data = cardio)
 testcorrelationmatrix(cardio, c(age, sbp_3m, ldl))
 testoutliers(c(sbp_3m, ldl, crp), data = cardio)
+testbalance(controlled_3m ~ age + sex + sbp_baseline, data = cardio)
 sumtab(~ age + sex + sbp_3m | treatment, cardio, p_value = TRUE)
 ```
 
@@ -408,6 +409,7 @@ correlation. The argument `method` fixes another test, and
 | Two numeric variables                       | `testcorrelation()`                    | Pearson, Spearman, Kendall                                                                                    |
 | Correlation matrix                          | `testcorrelationmatrix()`              | pairwise Pearson, Spearman, or Kendall correlations                                                           |
 | Outlier screening                           | `testoutliers()`                       | IQR rule, Mahalanobis distance                                                                                |
+| Covariate balance                           | `testbalance()`                        | standardised mean differences before and after weighting (no test)                                            |
 | Continuous outcome, multiple predictors     | `testlinearregression()`               | ordinary least squares, overall F-test                                                                        |
 | Binary outcome, multiple predictors         | `testlogisticregression()`             | logistic regression, likelihood-ratio test                                                                    |
 | Time-to-event outcome, two groups           | `testsurvival()`                       | Kaplan-Meier, log-rank test                                                                                   |

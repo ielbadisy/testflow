@@ -1,3 +1,11 @@
+# testflow 1.4.2
+
+* New `testbalance()`: covariate balance between two groups before and after weighting or matching. It gives the
+  standardised mean difference of each covariate, variance ratios, the effective sample size of each group and a love
+  plot. The weights come from the user and no p-value is given. Checked against `cobalt`.
+* `sumtab(smd = TRUE)`: a covariate that is constant, or whose levels are not shared by the groups, gives an SMD of 0
+  or `Inf` (it gave `NaN` or an error).
+
 # testflow 1.4.1
 
 * `testdiagnostic(primary = "targets")`: each row of `$primary_test` now carries its own effect size (sensitivity, specificity); the specificity row showed the sensitivity.

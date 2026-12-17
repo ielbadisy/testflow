@@ -59,6 +59,6 @@ as_tibble.testflow <- function(x, ...) {
     effect_size = if (!is.null(effect) && nrow(effect) > 0) effect$estimate[1] else NA_real_,
     effect_size_name = if (!is.null(effect) && nrow(effect) > 0) effect$name[1] else NA_character_,
     effect_size_magnitude = if (!is.null(effect) && nrow(effect) > 0) effect$magnitude[1] else NA_character_,
-    decision = significance_decision(primary_p(x))
+    decision = if (identical(x$workflow, "balance")) balance_decision(x) else significance_decision(primary_p(x))
   )
 }

@@ -45,6 +45,12 @@ workflow_display <- list(
     table = "correlation_table", table_label = "Pairwise correlations"
   ),
   outliers = list(title = "Outlier Screening"),
+  balance = list(
+    title = "Covariate Balance",
+    outcome_label = "Covariates", group_label = "Group",
+    table = "balance_table", table_label = "Standardised mean differences", digits = 3,
+    extra = c(ess = "Effective sample size")
+  ),
   linear_regression = list(
     title = "Linear Regression",
     outcome_label = "Outcome", group_label = "Predictors",
@@ -163,6 +169,7 @@ workflow_meta <- function(x) {
     group_label = group_label,
     table_data = table_data,
     table_label = meta$table_label,
+    digits = meta$digits %||% 2,
     # Further tables printed after the main one when present (e.g. diagnostic targets).
     extra = Filter(is.data.frame, lapply(stats::setNames(names(meta$extra), meta$extra), function(f) x$alternative_tests[[f]]))
   )
