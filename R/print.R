@@ -63,7 +63,7 @@ print.testflow <- function(x, ...) {
 
     if (!is.null(meta$table_data) && nrow(meta$table_data) > 0) {
       tf_section(meta$table_label)
-      tf_table(meta$table_data)
+      tf_table(meta$table_data, meta$digits)
       tf_blank()
     }
 
@@ -121,6 +121,10 @@ format_primary_result <- function(x) {
   }
 
   test <- x$primary_test
+  if (identical(x$workflow, "balance")) {
+    return(paste0("largest SMD = ", format_stat(test$statistic, 3), " (", test$variable, "); ", test$n_above, " of ",
+                  test$n_covariates, " covariates above ", test$threshold))
+  }
   if (is.null(test)) return("No primary test available.")
   if (identical(x$workflow, "factorial") && "term" %in% names(test)) {
     return(paste(factorial_terms_text(x), collapse = "; "))
@@ -173,7 +177,8 @@ summary.testflow <- function(object, ...) {
     posthoc = object$posthoc,
     effect_size = object$effect_size,
     decision = if (multitargets(object)) paste0(object$primary_test$metric, ": ", vapply(object$primary_test$p.value,
-      significance_decision, ""), collapse = " ") else significance_decision(primary_p(object)),
+      significance_decision, ""), collapse = " ") else if (identical(object$workflow, "balance"))
+      balance_decision(object) else significance_decision(primary_p(object)),
     report = report(object)
   )
   class(out) <- "summary.testflow"
@@ -222,7 +227,7 @@ print.summary.testflow <- function(x, ...) {
     if (!is.null(meta$table_data) && nrow(meta$table_data) > 0) {
       tf_blank()
       tf_section(meta$table_label)
-      tf_table(meta$table_data)
+      tf_table(meta$table_data, meta$digits)
     }
 
 
@@ -298,14 +303,14 @@ tf_bullet <- function(text) {
 # printed output; row names are dropped since none of these tables use them
 # meaningfully. Uses base print.data.frame() rather than a new formatting
 # dependency.
-tf_table <- function(df) {
+tf_table <- function(df, digits = 2) {
   df <- as.data.frame(df)
   p_cols <- grepl("^p(\\.value|\\.adj|value)?$", names(df))
   for (i in seq_along(df)) {
     if (is.integer(df[[i]])) {
       df[[i]] <- format(df[[i]], big.mark = ",", scientific = FALSE)
     } else if (is.numeric(df[[i]])) {
-      df[[i]] <- if (p_cols[i]) format_p(df[[i]]) else format_stat(df[[i]])
+      df[[i]] <- if (p_cols[i]) format_p(df[[i]]) else format_stat(df[[i]], digits)
     }
   }
   # Base data.frame printing wraps onto a second block of rows once the

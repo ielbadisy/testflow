@@ -322,14 +322,22 @@ sumtab_categorical_test <- function(data, variable, group, fisher_threshold) {
 }
 
 # Absolute SMD between two groups: pooled-SD for numeric, Yang-Dalton (2012) multinomial for categorical.
-sumtab_smd <- function(x1, x2) {
-  x1 <- x1[!is.na(x1)]; x2 <- x2[!is.na(x2)]
-  if (is.numeric(x1)) return(abs(mean(x2) - mean(x1)) / sqrt((stats::var(x1) + stats::var(x2)) / 2))
+# Weights act on the means (proportions) only; the denominator keeps the unweighted variances.
+sumtab_smd <- function(x1, x2, w1 = rep(1, length(x1)), w2 = rep(1, length(x2))) {
+  w1 <- w1[!is.na(x1)]; w2 <- w2[!is.na(x2)]; x1 <- x1[!is.na(x1)]; x2 <- x2[!is.na(x2)]
+  if (is.numeric(x1)) {
+    d <- abs(stats::weighted.mean(x2, w2) - stats::weighted.mean(x1, w1))
+    return(if (d == 0) 0 else d / sqrt((stats::var(x1) + stats::var(x2)) / 2))
+  }
   lv <- union(sort(unique(as.character(x1))), sort(unique(as.character(x2))))
   if (is.factor(x1)) lv <- levels(droplevels(factor(c(as.character(x1), as.character(x2)), levels(x1))))
-  p1 <- table(factor(x1, lv))[-1] / length(x1); p2 <- table(factor(x2, lv))[-1] / length(x2)
+  if (length(lv) < 2) return(0)
+  prop <- function(x, w) vapply(lv[-1], function(l) sum(w[x == l]) / sum(w), 0)
+  p1 <- prop(x1, rep(1, length(x1))); p2 <- prop(x2, rep(1, length(x2)))
   S <- -(outer(p1, p1) + outer(p2, p2)) / 2
   diag(S) <- (p1 * (1 - p1) + p2 * (1 - p2)) / 2
-  d <- as.vector(p2 - p1)
+  d <- prop(x2, w2) - prop(x1, w1)
+  # Singular S: the groups share no level, so the difference has no finite scale.
+  if (rcond(S) < 1e-14) return(if (all(d == 0)) 0 else Inf)
   sqrt(drop(t(d) %*% solve(S) %*% d))
 }

@@ -752,6 +752,31 @@ x_outliers
 plot(x_outliers)
 ```
 
+# Covariate balance
+
+`testbalance()` describes how similar two groups are on their covariates,
+before and after weighting or matching. It is not a hypothesis test and gives
+no p-value. For a numeric covariate,
+
+\[
+SMD = \frac{|\bar x_2-\bar x_1|}{\sqrt{(s_1^2+s_2^2)/2}}, \qquad
+ESS = \frac{(\sum_i w_i)^2}{\sum_i w_i^2}
+\]
+
+With weights, the means are weighted and the variances in the denominator stay
+unweighted. Here the weights are inverse probability of treatment weights from
+a logistic propensity model.
+
+```{r}
+bal <- as.data.frame(cardio)
+bal$ctrl <- bal$controlled_3m == "yes"
+ps <- fitted(glm(ctrl ~ age + sex + sbp_baseline, binomial, bal))
+bal$w <- ifelse(bal$ctrl, 1 / ps, 1 / (1 - ps))
+x_balance <- testbalance(ctrl ~ age + sex + sbp_baseline, data = bal, weights = w)
+x_balance
+plot(x_balance)
+```
+
 # Effect-size reference
 
 The table below consolidates every effect-size formula reported across the
