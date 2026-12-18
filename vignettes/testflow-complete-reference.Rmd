@@ -777,6 +777,33 @@ x_balance
 plot(x_balance)
 ```
 
+# Treatment effect after a propensity score
+
+`testpropensity()` adjusts a two-arm comparison for confounders through a
+propensity score \(e(x) = P(Z = 1 \mid x)\), by weighting, matching or
+stratification, and tests the effect with the standard error that matches the
+adjustment. For weighting, the arm means are normalised weighted means,
+
+\[
+\hat\mu_1 = \frac{\sum_i Z_i w_1(e_i) Y_i}{\sum_i Z_i w_1(e_i)}, \qquad
+\hat\mu_0 = \frac{\sum_i (1-Z_i) w_0(e_i) Y_i}{\sum_i (1-Z_i) w_0(e_i)},
+\]
+
+with \(w_1 = 1/e, w_0 = 1/(1-e)\) (ATE), \(w_1 = 1, w_0 = e/(1-e)\) (ATT)
+or \(w_1 = 1-e, w_0 = e\) (overlap weights). The standard error stacks the
+score equations of the logistic propensity model with those of the two means
+(M-estimation), so the estimation of the score is carried into the test. The
+table under the result shows the same estimate with the standard errors that
+are often used instead: weights treated as known, and a weighted regression.
+After 1:1 matching, the pairs are the unit of analysis.
+
+```{r}
+x_ps <- testpropensity(sbp_6m ~ smoker, data = cardio, ps = ~ age + sex + diabetes + sbp_baseline)
+x_ps
+testpropensity(controlled_6m ~ smoker, data = cardio, ps = ~ age + sex + diabetes + sbp_baseline,
+               method = "matching", effect = "ratio")
+```
+
 # Effect-size reference
 
 The table below consolidates every effect-size formula reported across the

@@ -1,3 +1,13 @@
+# testflow 1.4.3
+
+* New `testpropensity()`: tests a treatment effect after a propensity score, by weighting (ATE, ATT or overlap
+  weights), 1:1 nearest-neighbour matching on the logit score with a caliper, or stratification. The standard error
+  matches the adjustment: M-estimation that carries the estimated propensity score for weighting, pairs as the unit
+  after matching, pooled within-stratum variances for stratification. The naive standard errors are shown next to
+  it, with overlap, extreme-weight and balance checks (via `testbalance()`). Numeric outcomes give a difference in
+  means, binary outcomes a risk difference, risk ratio or odds ratio, and `Surv()` outcomes a hazard ratio. Checked
+  against `PSweight`, `MatchIt`, `sandwich` and `survival`.
+
 # testflow 1.4.2
 
 * New `testbalance()`: covariate balance between two groups before and after weighting or matching. It gives the

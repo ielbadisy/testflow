@@ -131,6 +131,10 @@ format_primary_result <- function(x) {
   }
   if (multitargets(x)) return(paste0(test$metric, ": ", test$statistic.label, " = ", test$statistic, "/", test$trials,
                                      ", Holm-adjusted ", vapply(test$p.value, pstr, ""), collapse = "; "))
+  if (identical(x$workflow, "propensity")) {
+    return(paste0(test$effect_label, " = ", format_stat(test$estimate, 3), ", ", primary_ci_level_text(x), " CI [",
+                  format_stat(test$conf.low, 3), ", ", format_stat(test$conf.high, 3), "]; ", primary_text(x)))
+  }
   stat <- primary_statistic(x)
   ci <- primary_ci(x)
   ci_text <- if (any(is.na(ci))) "" else paste0(", ", primary_ci_level_text(x), " CI [", format_stat(ci[1]), ", ", format_stat(ci[2]), "]")

@@ -297,6 +297,7 @@ testcorrelation(sbp_3m ~ age, data = cardio)
 testcorrelationmatrix(cardio, c(age, sbp_3m, ldl))
 testoutliers(c(sbp_3m, ldl, crp), data = cardio)
 testbalance(controlled_3m ~ age + sex + sbp_baseline, data = cardio)
+testpropensity(sbp_6m ~ smoker, data = cardio, ps = ~ age + sex + diabetes + sbp_baseline)
 sumtab(~ age + sex + sbp_3m | treatment, cardio, p_value = TRUE)
 ```
 
@@ -325,6 +326,7 @@ assumption checks.
 | Correlation matrix | `testcorrelationmatrix()` | pairwise Pearson, Spearman, or Kendall correlations |
 | Outlier screening | `testoutliers()` | IQR rule, Mahalanobis distance |
 | Covariate balance | `testbalance()` | standardised mean differences before and after weighting (no test) |
+| Treatment effect after a propensity score | `testpropensity()` | weighting (ATE, ATT, overlap) with M-estimation SE, 1:1 matching with paired SE, stratification |
 | Continuous outcome, multiple predictors | `testlinearregression()` | ordinary least squares, overall F-test |
 | Binary outcome, multiple predictors | `testlogisticregression()` | logistic regression, likelihood-ratio test |
 | Time-to-event outcome, two groups | `testsurvival()` | Kaplan-Meier, log-rank test |
