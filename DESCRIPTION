@@ -1,6 +1,6 @@
 Package: testflow
 Title: A Workflow for Statistical Testing and Interpretation
-Version: 1.4.2
+Version: 1.4.3
 Authors@R: c(
     person(
       given = "Imad",
@@ -67,6 +67,9 @@ Suggests:
     carData,
     caret,
     cobalt,
+    MatchIt,
+    PSweight,
+    sandwich,
     HSAUR3,
     powerSurvEpi,
     vcd,

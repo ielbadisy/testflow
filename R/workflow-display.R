@@ -51,6 +51,12 @@ workflow_display <- list(
     table = "balance_table", table_label = "Standardised mean differences", digits = 3,
     extra = c(ess = "Effective sample size")
   ),
+  propensity = list(
+    title = "Treatment Effect After a Propensity Score",
+    outcome_label = "Outcome", group_label = "Treatment",
+    table = "variance_table", table_label = "The same effect under each standard error", digits = 3,
+    extra = c(balance_table = "Balance after adjustment", ess = "Effective sample size")
+  ),
   linear_regression = list(
     title = "Linear Regression",
     outcome_label = "Outcome", group_label = "Predictors",
