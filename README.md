@@ -1,6 +1,8 @@
 testflow
 ================
 
+<img src="man/figures/logo.png" align="right" height="139" alt="testflow hex logo: a yellow gentian" />
+
 [![CRAN
 status](https://www.r-pkg.org/badges/version/testflow)](https://CRAN.R-project.org/package=testflow)
 [![License:
