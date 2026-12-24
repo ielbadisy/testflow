@@ -53,10 +53,8 @@
 testlinearregression <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE, pretests = TRUE,
                                  view = c("auto", "fitted", "residuals"), term = NULL) {
   view <- match.arg(view)
-  formula_obj <- stats::as.formula(paste(deparse(formula), collapse = " "))
-  outcome_nm <- all.vars(formula_obj[[2]])[1]
-  predictor_nms <- all.vars(formula_obj[[3]])
-  df <- drop_missing(data, c(outcome_nm, predictor_nms), na.rm = na.rm)
+  v <- reg_vars(formula, data); formula_obj <- v$f; outcome_nm <- v$y; predictor_nms <- v$x
+  df <- drop_missing(v$data, c(outcome_nm, predictor_nms), na.rm = na.rm)
   fit <- stats::lm(formula_obj, data = df)
   refit <- function(f) stats::lm(f, data = df)
   g <- broom::glance(fit)
@@ -206,10 +204,8 @@ testlinearregression <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm
 #' @export
 testlogisticregression <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE, units = NULL,
                                    labels = NULL, unitlabels = NULL, term = NULL) {
-  formula_obj <- stats::as.formula(paste(deparse(formula), collapse = " "))
-  outcome_nm <- all.vars(formula_obj[[2]])[1]
-  predictor_nms <- all.vars(formula_obj[[3]])
-  df <- drop_missing(data, c(outcome_nm, predictor_nms), na.rm = na.rm)
+  v <- reg_vars(formula, data); formula_obj <- v$f; outcome_nm <- v$y; predictor_nms <- v$x
+  df <- drop_missing(v$data, c(outcome_nm, predictor_nms), na.rm = na.rm)
 
   outcome_vals <- unique(stats::na.omit(df[[outcome_nm]]))
   if (length(outcome_vals) != 2) {

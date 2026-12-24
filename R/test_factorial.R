@@ -59,14 +59,12 @@ testfactorial <- function(formula, data, factors = NULL, alpha = 0.05, type = 2,
   first_expr <- tf_formula_arg(substitute(formula), parent.frame())
   second_expr <- tf_formula_arg(substitute(data), parent.frame())
   data_obj <- resolve_data_first_or_formula(formula, data)
-  if (inherits(first_expr, "formula") || (is.call(first_expr) && identical(first_expr[[1]], as.name("~")))) {
-    outcome_nm <- all.vars(first_expr[[2]])[1]
-    factor_nms <- all.vars(first_expr[[3]])
-    formula_obj <- stats::as.formula(paste(deparse(first_expr), collapse = " "))
-  } else if (inherits(second_expr, "formula") || (is.call(second_expr) && identical(second_expr[[1]], as.name("~")))) {
-    outcome_nm <- all.vars(second_expr[[2]])[1]
-    factor_nms <- all.vars(second_expr[[3]])
-    formula_obj <- stats::as.formula(paste(deparse(second_expr), collapse = " "))
+  f <- Find(function(e) inherits(e, "formula"), list(first_expr, second_expr))
+  if (!is.null(f)) {
+    tm <- as.list(attr(stats::terms(f), "variables"))[-1]
+    data_obj <- eval_terms(f, data_obj, tm)
+    nms <- vapply(tm, term_name, ""); outcome_nm <- nms[1]; factor_nms <- nms[-1]
+    formula_obj <- swap_terms(f, tm); environment(formula_obj) <- environment()
   } else {
     outcome_nm <- rlang::as_name(second_expr)
     factor_nms <- tidyselect_names(data_obj, {{ factors }})
@@ -83,6 +81,7 @@ testfactorial <- function(formula, data, factors = NULL, alpha = 0.05, type = 2,
   ctr <- if (type == 3L) stats::setNames(rep(list("contr.sum"), length(factor_nms)), factor_nms)
   ss_tab <- if (type == 1L) stats::anova(fit) else
     car::Anova(stats::lm(formula_obj, df, contrasts = ctr), type = type)
+  rownames(ss_tab) <- gsub("`", "", rownames(ss_tab))
   tab <- broom::tidy(ss_tab)
   tab <- tab[tab$term != "(Intercept)", , drop = FALSE]
   residual_df <- .bt(.resid = stats::residuals(fit))

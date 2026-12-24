@@ -1,6 +1,9 @@
-reg_vars <- function(formula) {
+# A transformed outcome becomes a column of its own; predictors stay raw, as the model formula transforms them.
+reg_vars <- function(formula, data) {
   f <- stats::as.formula(paste(deparse(formula), collapse = " "))
-  list(f = f, y = all.vars(f[[2]])[1], x = all.vars(f[[3]]))
+  y <- term_name(formula[[2]]); f[[2]] <- as.name(y)
+  environment(f) <- parent.frame()  # where update() and drop1() find `df`
+  list(f = f, y = y, x = all.vars(f[[3]]), data = eval_terms(formula, data, list(formula[[2]])))
 }
 
 # Brant (1990) Wald test of parallel slopes from the J - 1 cumulative binary logits.
@@ -125,8 +128,8 @@ wald_tab <- function(term, est, se, alpha, ename, extra = NULL) {
 testordinalregression <- function(formula, data, potest = c("brant", "lr"), alpha = 0.05, plot = TRUE, na.rm = TRUE,
                                   units = NULL, labels = NULL, unitlabels = NULL, term = NULL) {
   if (!requireNamespace("MASS", quietly = TRUE)) stop("Package `MASS` is required.", call. = FALSE)
-  potest <- match.arg(potest); v <- reg_vars(formula)
-  df <- drop_missing(data, c(v$y, v$x), na.rm = na.rm)
+  potest <- match.arg(potest); v <- reg_vars(formula, data)
+  df <- drop_missing(v$data, c(v$y, v$x), na.rm = na.rm)
   df[[v$y]] <- droplevels(as.factor(df[[v$y]]))
   if (nlevels(df[[v$y]]) < 3) stop("`", v$y, "` needs at least three ordered levels.", call. = FALSE)
   fit <- MASS::polr(v$f, data = df, Hess = TRUE)
@@ -219,8 +222,8 @@ testordinalregression <- function(formula, data, potest = c("brant", "lr"), alph
 testmultinomialregression <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE, units = NULL,
                                       labels = NULL, unitlabels = NULL, term = NULL) {
   if (!requireNamespace("nnet", quietly = TRUE)) stop("Package `nnet` is required.", call. = FALSE)
-  v <- reg_vars(formula)
-  df <- drop_missing(data, c(v$y, v$x), na.rm = na.rm)
+  v <- reg_vars(formula, data)
+  df <- drop_missing(v$data, c(v$y, v$x), na.rm = na.rm)
   df[[v$y]] <- droplevels(as.factor(df[[v$y]]))
   if (nlevels(df[[v$y]]) < 3) stop("`", v$y, "` needs at least three levels; use testlogisticregression() for two.", call. = FALSE)
   fit <- nnet::multinom(v$f, data = df, trace = FALSE, Hess = TRUE, maxit = 1000)

@@ -60,6 +60,7 @@ sumtab <- function(
 ) {
   method <- match.arg(method)
   parsed <- parse_sumtab_formula(tf_formula_arg(substitute(formula), parent.frame()))
+  data <- eval_terms(parsed$formula, data, parsed$terms)
   require_columns(data, c(parsed$vars, parsed$group))
   if (!is.null(parsed$group) && length(unique(stats::na.omit(data[[parsed$group]]))) < 2) {
     warning("`sumtab()` cannot compute automatic p-values when the grouping variable has fewer than two levels.", call. = FALSE)
@@ -127,18 +128,19 @@ parse_sumtab_formula <- function(expr) {
 
   if (is.call(rhs) && identical(rhs[[1]], as.name("|"))) {
     vars_expr <- rhs[[2]]
-    group <- all.vars(rhs[[3]])
-    if (length(group) != 1) {
+    group <- rhs[[3]]
+    if (!length(all.vars(group)) || several_terms(group)) {
       stop("The grouping side of `formula` must contain exactly one variable.", call. = FALSE)
     }
   }
 
-  vars <- all.vars(vars_expr)
+  vars <- as.list(attr(stats::terms(stats::as.formula(call("~", vars_expr))), "variables"))[-1]
   if (length(vars) == 0) {
     stop("`formula` must select at least one summary variable.", call. = FALSE)
   }
 
-  list(vars = vars, group = group)
+  list(vars = vapply(vars, term_name, ""), group = if (!is.null(group)) term_name(group), formula = expr,
+       terms = c(vars, group))
 }
 
 sumtab_group_levels <- function(data, group) {

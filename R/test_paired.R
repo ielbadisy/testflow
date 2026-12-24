@@ -45,7 +45,7 @@ testpaired <- function(formula, data, after = NULL, alternative = c("two.sided",
     before_nm <- vars$outcome
     after_nm <- vars$group
   }
-  data_obj <- resolve_data_first_or_formula(formula, data)
+  data_obj <- eval_terms(vars$formula, resolve_data_first_or_formula(formula, data))
   df <- drop_missing(data_obj, c(before_nm, after_nm, group), na.rm = na.rm)
   df$row_id <- seq_len(nrow(df))
   df$diff <- df[[after_nm]] - df[[before_nm]]

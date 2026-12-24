@@ -1,3 +1,15 @@
+# Time and status (and the group of a one-term comparison) given as calls, such as Surv(days / 365, st == 2),
+# become columns of their own.
+surv_vars <- function(formula, data, group = FALSE) {
+  tm <- as.list(formula[[2]])[2:3]
+  nm <- vapply(tm, term_name, "")
+  if (group && !several_terms(formula[[3]])) tm <- c(tm, formula[[3]])
+  f <- stats::as.formula(paste(deparse(formula), collapse = " "))
+  f[[2]] <- swap_terms(f[[2]], tm); f[[3]] <- swap_terms(f[[3]], tm[-(1:2)])
+  environment(f) <- parent.frame()  # where update() and drop1() find `df`
+  list(f = f, time = nm[1], status = nm[2], data = eval_terms(formula, data, tm))
+}
+
 #' Kaplan-Meier and log-rank survival workflow
 #'
 #' @param formula A formula such as `Surv(time, status) ~ group`, with a
@@ -101,13 +113,10 @@ testsurvival <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE,
                          rho = 0, alternative = c("two.sided", "greater", "less"), timepoint = NULL,
                          method = c("linear", "cloglog")) {
   alternative <- match.arg(alternative); method <- match.arg(method)
-  formula_obj <- stats::as.formula(paste(deparse(formula), collapse = " "))
-  lhs <- formula_obj[[2]]
-  time_nm <- deparse(lhs[[2]])
-  status_nm <- deparse(lhs[[3]])
-  group_nm <- all.vars(formula_obj[[3]])[1]
+  s <- surv_vars(formula, data, group = TRUE)
+  formula_obj <- s$f; time_nm <- s$time; status_nm <- s$status; group_nm <- all.vars(formula_obj[[3]])[1]
 
-  df <- drop_missing(data, c(time_nm, status_nm, group_nm), na.rm = na.rm)
+  df <- drop_missing(s$data, c(time_nm, status_nm, group_nm), na.rm = na.rm)
   df[[group_nm]] <- droplevels(as.factor(df[[group_nm]]))
   lv <- levels(df[[group_nm]]); k <- length(lv)
   if (k < 2) stop("`", group_nm, "` needs at least two groups.", call. = FALSE)
@@ -116,14 +125,16 @@ testsurvival <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE,
     stop("`timepoint` needs one positive time, two groups and a two-sided test.", call. = FALSE)
 
   fit_km <- survival::survfit(formula_obj, data = df)
-  fit_logrank <- survival::survdiff(formula_obj, data = df, rho = rho)
+  # survdiff() needs a syntactic group name.
+  lr_f <- formula_obj; lr_f[[3]] <- do.call(substitute, list(lr_f[[3]], stats::setNames(list(quote(.g)), group_nm)))
+  fit_logrank <- survival::survdiff(lr_f, data = transform(as.data.frame(df), .g = df[[group_nm]]), rho = rho)
   fit_cox <- survival::coxph(formula_obj, data = df)
 
   km_table <- broom::tidy(fit_km)
-  km_table$strata <- sub(paste0("^", group_nm, "="), "", km_table$strata)
+  km_table$strata <- sub(paste0(group_nm, "="), "", km_table$strata, fixed = TRUE)
   summary_table <- summary(fit_km)$table
   descriptives <- .bt(
-    group = sub(paste0("^", group_nm, "="), "", rownames(summary_table)),
+    group = sub(paste0(group_nm, "="), "", rownames(summary_table), fixed = TRUE),
     n = unname(summary_table[, "records"]),
     events = unname(summary_table[, "events"]),
     median_survival = unname(summary_table[, "median"])
@@ -167,7 +178,8 @@ testsurvival <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE,
     less = paste0("H0: the hazard in ", group_nm, " = ", lv[2], " is not lower than in ", lv[1],
                   " (H1: lower hazard in ", lv[2], ")."))
 
-  alt <- list(kaplan_meier = km_table, cox = broom::tidy(fit_cox, conf.int = TRUE, exponentiate = TRUE))
+  cox <- broom::tidy(fit_cox, conf.int = TRUE, exponentiate = TRUE); cox$term <- gsub("`", "", cox$term)
+  alt <- list(kaplan_meier = km_table, cox = cox)
   if (!is.null(timepoint)) {
     tp <- kmtimetest(fit_km, timepoint, method, alpha, lv)
     alt <- c(alt, list(survival_at = tp$at, logrank = add_null_hypothesis(primary, h0), hazard_ratio = effect))
@@ -269,13 +281,10 @@ testsurvival <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE,
 #' @export
 testcox <- function(formula, data, alpha = 0.05, plot = TRUE, na.rm = TRUE, units = NULL, crude = FALSE,
                     labels = NULL, unitlabels = NULL, term = NULL) {
-  formula_obj <- stats::as.formula(paste(deparse(formula), collapse = " "))
-  lhs <- formula_obj[[2]]
-  time_nm <- deparse(lhs[[2]])
-  status_nm <- deparse(lhs[[3]])
+  s <- surv_vars(formula, data); formula_obj <- s$f; time_nm <- s$time; status_nm <- s$status
   predictor_nms <- all.vars(formula_obj[[3]])
 
-  df <- drop_missing(data, c(time_nm, status_nm, predictor_nms), na.rm = na.rm)
+  df <- drop_missing(s$data, c(time_nm, status_nm, predictor_nms), na.rm = na.rm)
   fit <- survival::coxph(formula_obj, data = df)
   g <- broom::glance(fit)
   logtest <- summary(fit)$logtest
