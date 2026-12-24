@@ -804,6 +804,40 @@ testpropensity(controlled_6m ~ smoker, data = cardio, ps = ~ age + sex + diabete
                method = "matching", effect = "ratio")
 ```
 
+# Average bioequivalence
+
+`testbioequivalence()` tests whether the ratio of geometric means, test over
+reference, lies inside limits \((L, U)\), 0.80 to 1.25 by default. The outcome
+is given on its original scale and analysed on the log scale. In a 2x2
+crossover, with \(\bar D_1, \bar D_2\) the mean log differences (test minus
+reference) in the two sequences and \(s_D\) their pooled standard deviation,
+
+\[
+\hat\theta = \frac{\bar D_1+\bar D_2}{2}, \qquad
+SE = \frac{s_D}{2}\sqrt{\frac{1}{n_1}+\frac{1}{n_2}}, \qquad
+CV_w = \sqrt{\exp(s_D^2/2)-1}
+\]
+
+with \(n_1+n_2-2\) degrees of freedom. Bioequivalence is shown when the 90% CI
+\(\exp(\hat\theta \pm t_{0.95,df}\,SE)\) lies inside \((L, U)\), which is the
+same as rejecting both one-sided tests at 5%.
+
+```{r}
+set.seed(3)
+be <- data.frame(id = rep(1:24, each = 2), period = rep(1:2, 24),
+                 drug = c(rep(c("T", "R"), 12), rep(c("R", "T"), 12)))
+be$auc <- exp(4 + rep(rnorm(24, 0, 0.4), each = 2) + rnorm(48, 0, 0.2))
+x_be <- testbioequivalence(auc ~ drug, data = be, reference = "R", id = id, period = period)
+x_be
+plot(x_be)
+```
+
+The estimated within-subject CV can be used to plan the next study:
+
+```{r}
+samplesizebioequivalence(design = "crossover", gmr = 0.95, cv_within = x_be$cv)
+```
+
 # Effect-size reference
 
 The table below consolidates every effect-size formula reported across the
