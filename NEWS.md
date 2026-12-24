@@ -1,3 +1,23 @@
+# testflow 1.4.6
+
+* Transformations in a formula, such as `log(y) ~ g` or `y ~ factor(g, levels = c("b", "a"))`, are now applied by
+  every function that takes a formula. They were silently ignored, so earlier results from such calls can be wrong:
+    * The test itself used the raw columns in `testtwogroups()`, `testgroups()`, `testdunn()`, `testcorrelation()`,
+      `testcategorical()`, `testtrend()`, `testpaired()`, `testpermutation()`, `testbootstrap()`,
+      `teststratified()`, `testpropensity()` and `sumtab()`, and for the group in `testbalance()`.
+    * In `testfactorial()` and the linear, logistic, ordinal and multinomial regressions, the model was right for a
+      transformed outcome, but the outcome label and the descriptives (and in some cases plots and assumption checks)
+      used the raw outcome. A transformed numeric factor in `testfactorial()` failed.
+    * `testsurvival()` could attach the wrong group labels, and so reverse the direction of the hazard ratio, when
+      the group was releveled inside the formula. `testsurvival()` and `testcox()` now accept calls inside `Surv()`,
+      such as `Surv(days / 365, status == 2)`.
+
+  Calls with plain column names are unchanged.
+* On the right-hand side, `y ~ x / 2` or `y ~ a + b` now stops in functions that take a single variable, instead of
+  using the first one or ignoring the arithmetic; write `I(x / 2)`.
+* `testsurvival()` and the Tukey post-hoc of `testgroups()` no longer fail when the group column has a
+  non-syntactic name such as `my group`.
+
 # testflow 1.4.5
 
 * New `testbioequivalence()`: average bioequivalence analysis for a 2x2 crossover or a parallel study, the

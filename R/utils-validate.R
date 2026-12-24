@@ -155,20 +155,42 @@ formula_lhs_rhs <- function(expr, rhs_n = 1) {
   if (!is_formula || length(expr) != 3) {
     stop("Expected a two-sided formula such as outcome ~ group.", call. = FALSE)
   }
-  lhs <- all.vars(expr[[2]])
-  rhs <- all.vars(expr[[3]])
-  if (length(lhs) != 1 || length(rhs) != rhs_n) {
-    stop("Formula must contain one outcome and ", rhs_n, " right-hand side variable(s).", call. = FALSE)
+  if (!length(all.vars(expr[[2]])) || !length(all.vars(expr[[3]])) || several_terms(expr[[3]])) {
+    stop("Formula must contain one outcome and ", rhs_n, " right-hand side variable(s); write arithmetic as I(x / 2).",
+         call. = FALSE)
   }
-  list(lhs = lhs, rhs = rhs)
+  list(lhs = term_name(expr[[2]]), rhs = term_name(expr[[3]]))
+}
+
+# On the right-hand side these operators combine terms; they are not arithmetic.
+FORMULA_OPS <- c("+", "-", "*", "/", "^", ":", "|", "%in%")
+several_terms <- function(e) {
+  while (is.call(e) && identical(e[[1]], as.name("("))) e <- e[[2]]
+  is.call(e) && deparse1(e[[1]]) %in% FORMULA_OPS
 }
 
 # A formula side that is a call, such as log(y), is evaluated and stored under its own text,
 # so the test runs on the transformed values and the output shows the transformation.
 term_name <- function(e) if (is.name(e)) as.character(e) else deparse1(e)
-eval_terms <- function(formula, data) {
-  for (e in as.list(formula)[-1]) if (is.call(e)) data[[term_name(e)]] <- eval(e, data, environment(formula))
+eval_term <- function(e, data, env) {
+  v <- eval(e, data, env)
+  if (NROW(v) != nrow(data) || NCOL(v) > 1) stop("`", term_name(e), "` must give one value per row.", call. = FALSE)
+  if (is.matrix(v)) v <- v[, 1]
+  if (inherits(v, "AsIs")) oldClass(v) <- setdiff(oldClass(v), "AsIs")
+  v
+}
+eval_terms <- function(formula, data, terms = as.list(formula)[-1]) {
+  new <- Filter(is.call, terms)
+  vals <- lapply(new, eval_term, data, environment(formula))
+  for (i in seq_along(new)) data[[term_name(new[[i]])]] <- vals[[i]]
   data
+}
+
+# Replaces the terms that are calls by the names of their evaluated columns.
+swap_terms <- function(x, terms) {
+  if (any(vapply(terms, identical, NA, x))) return(as.name(term_name(x)))
+  if (is.call(x)) for (i in seq_along(x)[-1]) x[[i]] <- swap_terms(x[[i]], terms)
+  x
 }
 
 capture_pair <- function(outcome, group, rhs_label = "group") {
@@ -187,25 +209,23 @@ capture_pair <- function(outcome, group, rhs_label = "group") {
   )
 }
 
-# Returns the formula object when `expr` is an unevaluated symbol or call
-# (e.g. a formula stored in a variable, or as.formula(...)) that evaluates to
-# a formula in the caller's environment; otherwise returns `expr` unchanged.
+# Returns the formula object when `expr` (a literal formula, a formula stored in
+# a variable, or as.formula(...)) evaluates to a formula in the caller's
+# environment; otherwise returns `expr` unchanged.
 tf_formula_arg <- function(expr, env) {
-  if (is.symbol(expr) || (is.call(expr) && !identical(expr[[1]], as.name("~")))) {
+  if (is.symbol(expr) || is.call(expr)) {
     val <- tryCatch(eval(expr, env), error = function(e) NULL)
     if (inherits(val, "formula")) return(val)
   }
   expr
 }
 
+# `formula` is NULL when the columns are given separately; eval_terms() then leaves the data as is.
 resolve_formula_pair <- function(first_expr, second_expr, third_expr, third_missing, rhs_label = "group") {
-  if (inherits(first_expr, "formula") || (is.call(first_expr) && identical(first_expr[[1]], as.name("~")))) {
-    parsed <- formula_lhs_rhs(first_expr, rhs_n = 1)
-    return(list(outcome = parsed$lhs, group = parsed$rhs))
-  }
-  if (inherits(second_expr, "formula") || (is.call(second_expr) && identical(second_expr[[1]], as.name("~")))) {
-    parsed <- formula_lhs_rhs(second_expr, rhs_n = 1)
-    return(list(outcome = parsed$lhs, group = parsed$rhs))
+  f <- Find(function(e) inherits(e, "formula"), list(first_expr, second_expr))
+  if (!is.null(f)) {
+    parsed <- formula_lhs_rhs(f, rhs_n = 1)
+    return(list(outcome = parsed$lhs, group = parsed$rhs, formula = f))
   }
   if (third_missing) {
     stop("Provide a formula like outcome ~ ", rhs_label, " or provide separate outcome and ", rhs_label, " columns.", call. = FALSE)

@@ -86,7 +86,7 @@ testcategorical <- function(formula, data, y = NULL, alpha = 0.05, fisher_thresh
   vars <- resolve_formula_pair(tf_formula_arg(substitute(formula), parent.frame()), tf_formula_arg(substitute(data), parent.frame()), substitute(y), missing(y), rhs_label = "y")
   x_nm <- vars$outcome
   y_nm <- vars$group
-  data_obj <- resolve_data_first_or_formula(formula, data)
+  data_obj <- eval_terms(vars$formula, resolve_data_first_or_formula(formula, data))
   df <- drop_missing(data_obj, c(x_nm, y_nm), na.rm = na.rm)
   tab <- table(df[[x_nm]], df[[y_nm]])
   is22 <- all(dim(tab) == 2)

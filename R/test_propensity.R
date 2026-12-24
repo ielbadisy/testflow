@@ -113,16 +113,18 @@ testpropensity <- function(formula, data, ps, method = c("weighting", "matching"
   if (!estimand %in% allowed)
     stop("`estimand` for ", method, " must be ", paste(dQuote(allowed, FALSE), collapse = " or "), ".", call. = FALSE)
   data <- as.data.frame(data)
-  if (!inherits(formula, "formula") || length(formula) != 3 || length(all.vars(formula[[3]])) != 1)
+  if (!inherits(formula, "formula") || length(formula) != 3 || !length(all.vars(formula[[3]])) ||
+      several_terms(formula[[3]]))
     stop("Expected a formula such as outcome ~ treatment.", call. = FALSE)
-  trt <- all.vars(formula[[3]]); lhs <- formula[[2]]; ycols <- all.vars(lhs)
+  trt <- term_name(formula[[3]]); lhs <- formula[[2]]; raw <- intersect(all.vars(formula), names(data))
   surv <- is.call(lhs) && sub("^survival::", "", deparse1(lhs[[1]])) == "Surv"
-  if (!surv && length(ycols) != 1) stop("The outcome must be one column or Surv(time, status).", call. = FALSE)
+  ycols <- if (surv) all.vars(lhs) else term_name(lhs)
+  data <- eval_terms(formula, data, c(if (!surv) lhs, formula[[3]]))
   require_columns(data, c(ycols, trt))
 
   if (inherits(ps, "formula")) {
     rhs <- ps[[length(ps)]]
-    cov <- data[setdiff(names(data), c(ycols, trt))]
+    cov <- data[setdiff(names(data), c(raw, ycols, trt))]
     tt <- stats::terms(stats::reformulate(deparse1(rhs)), data = cov)
     xcols <- intersect(all.vars(stats::delete.response(tt)), names(cov))
     require_columns(data, setdiff(all.vars(rhs), "."))
@@ -161,7 +163,7 @@ testpropensity <- function(formula, data, ps, method = c("weighting", "matching"
 
   bal <- if (!is.null(tt)) {
     labs <- attr(tt, "term.labels")[attr(tt, "order") == 1]
-    if (length(labs)) testbalance(stats::reformulate(labs, response = trt), df, weights = res$w, plot = FALSE)
+    if (length(labs)) testbalance(stats::reformulate(labs, response = as.name(trt)), df, weights = res$w, plot = FALSE)
   }
   maxsmd <- if (!is.null(bal)) bal$primary_test$statistic else NA_real_
   outside <- sum(z == 1 & e > max(e[z == 0])) + sum(z == 0 & e < min(e[z == 1]))

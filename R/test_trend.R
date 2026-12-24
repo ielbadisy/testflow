@@ -45,7 +45,7 @@ testtrend <- function(formula, data, exposure = NULL, scores = NULL, outcome_sco
                             tf_formula_arg(substitute(data), parent.frame()), substitute(exposure), missing(exposure),
                             rhs_label = "exposure")
   y_nm <- v$outcome; x_nm <- v$group
-  df <- drop_missing(resolve_data_first_or_formula(formula, data), c(y_nm, x_nm), na.rm = na.rm)
+  df <- drop_missing(eval_terms(v$formula, resolve_data_first_or_formula(formula, data)), c(y_nm, x_nm), na.rm = na.rm)
   lev_scores <- function(z, s) {
     f <- factor(z); lv <- levels(f)
     s <- s %||% if (is.numeric(z)) as.numeric(lv) else seq_along(lv)
@@ -177,8 +177,11 @@ bd_cell <- function(t, psi) {
 #' teststratified(Admit ~ Gender | Dept, d, plot = FALSE)
 #' @export
 teststratified <- function(formula, data, event = NULL, correct = FALSE, alpha = 0.05, plot = TRUE, na.rm = TRUE) {
-  v <- all.vars(formula); y_nm <- v[1]; x_nm <- v[2]; s_nm <- v[3]
-  df <- drop_missing(data, v[1:3], na.rm = na.rm)
+  tm <- c(formula[[2]], as.list(formula[[3]])[-1])
+  if (length(tm) != 3 || any(vapply(tm[-1], several_terms, NA)))
+    stop("Expected a formula such as outcome ~ exposure | stratum.", call. = FALSE)
+  v <- vapply(tm, term_name, ""); y_nm <- v[1]; x_nm <- v[2]; s_nm <- v[3]
+  df <- drop_missing(eval_terms(formula, data, tm), v, na.rm = na.rm)
   y <- factor(df[[y_nm]]); x <- factor(df[[x_nm]]); s <- factor(df[[s_nm]])
   if (nlevels(y) != 2 || nlevels(x) != 2) stop("Outcome and exposure must both have two levels.", call. = FALSE)
   ev <- event %||% levels(y)[2]

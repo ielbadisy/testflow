@@ -3,8 +3,9 @@ RS_STATS <- list(mean = mean, median = stats::median, sd = stats::sd, var = stat
 
 # Outcome and optional group from `y ~ 1` or `y ~ group`.
 rs_vars <- function(formula) {
-  f <- stats::as.formula(paste(deparse(formula), collapse = " "))
-  list(y = all.vars(f[[2]])[1], g = all.vars(f[[3]])[1], cols = all.vars(f)[1:2][!is.na(all.vars(f)[1:2])])
+  if (identical(formula[[3]], 1)) return(list(y = term_name(formula[[2]]), g = NA_character_, cols = term_name(formula[[2]])))
+  v <- formula_lhs_rhs(formula)
+  list(y = v$lhs, g = v$rhs, cols = c(v$lhs, v$rhs))
 }
 
 rs_label <- function(statistic) if (is.function(statistic)) "statistic" else statistic
@@ -72,7 +73,7 @@ testbootstrap <- function(formula, data, statistic = "mean", type = c("bca", "pe
   type <- match.arg(type); contrast <- match.arg(contrast)
   v <- rs_vars(formula); lab <- rs_label(statistic)
   f <- if (is.function(statistic)) statistic else RS_STATS[[match.arg(statistic, names(RS_STATS))]]
-  df <- drop_missing(data, v$cols, na.rm = na.rm)
+  df <- drop_missing(eval_terms(formula, data), v$cols, na.rm = na.rm)
   y <- df[[v$y]]
   op <- if (contrast == "ratio") `/` else `-`
   if (!is.null(seed)) set.seed(seed)
@@ -188,7 +189,7 @@ testpermutation <- function(formula, data, statistic = "mean", alternative = c("
                             B = 9999, exact = NULL, alpha = 0.05, seed = NULL, plot = TRUE, na.rm = TRUE) {
   alternative <- match.arg(alternative)
   v <- rs_vars(formula)
-  df <- drop_missing(data, v$cols, na.rm = na.rm)
+  df <- drop_missing(eval_terms(formula, data), v$cols, na.rm = na.rm)
   y <- df[[v$y]]; g <- factor(df[[v$g]]); g <- droplevels(g); lv <- levels(g); k <- length(lv)
   if (k < 2) stop("`", v$g, "` must have at least two groups.", call. = FALSE)
   if (k > 2) alternative <- "greater"

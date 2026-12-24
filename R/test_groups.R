@@ -95,7 +95,7 @@ testgroups <- function(formula, data, group = NULL, alpha = 0.05,
   vars <- resolve_formula_pair(tf_formula_arg(substitute(formula), parent.frame()), tf_formula_arg(substitute(data), parent.frame()), substitute(group), missing(group))
   outcome_nm <- vars$outcome
   group_nm <- vars$group
-  data_obj <- resolve_data_first_or_formula(formula, data)
+  data_obj <- eval_terms(vars$formula, resolve_data_first_or_formula(formula, data))
   df <- drop_missing(data_obj, c(outcome_nm, group_nm), na.rm = na.rm)
   df[[group_nm]] <- droplevels(as.factor(df[[group_nm]]))
   if (length(unique(df[[group_nm]])) < 3) stop("`group` must contain at least three groups.", call. = FALSE)

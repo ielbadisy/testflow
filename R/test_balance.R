@@ -65,14 +65,15 @@ testbalance <- function(formula, data, weights = NULL, threshold = 0.1, plot = T
   if (!weighted) w <- rep(1, nrow(data))
   if (!is.numeric(w) || length(w) != nrow(data) || any(w < 0 | is.infinite(w), na.rm = TRUE))
     stop("`weights` must be finite, non-negative numbers, one per row of `data`.", call. = FALSE)
-  if (!inherits(formula, "formula") || length(formula) != 3 || length(all.vars(formula[[2]])) != 1)
+  if (!inherits(formula, "formula") || length(formula) != 3 || !length(all.vars(formula[[2]])))
     stop("Expected a formula such as group ~ x1 + x2.", call. = FALSE)
-  group_nm <- all.vars(formula[[2]])
-  require_columns(data, c(group_nm, setdiff(all.vars(formula[[3]]), ".")))
+  group_nm <- term_name(formula[[2]])
+  require_columns(data, c(all.vars(formula[[2]])[is.name(formula[[2]])], setdiff(all.vars(formula[[3]]), ".")))
   tt <- stats::terms(formula, data = data)
   if (!length(attr(tt, "term.labels"))) stop("`formula` needs at least one covariate.", call. = FALSE)
   if (any(attr(tt, "order") > 1)) stop("Write interactions as a product, e.g. I(x1 * x2).", call. = FALSE)
 
+  data <- eval_terms(formula, data, list(formula[[2]]))
   keep <- !is.na(data[[group_nm]]) & !is.na(w)
   df <- droplevels(data[keep, , drop = FALSE]); w <- w[keep]
   lv <- assert_two_groups(df, group_nm)

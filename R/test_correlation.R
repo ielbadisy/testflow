@@ -57,7 +57,7 @@ testcorrelation <- function(formula, data, y = NULL, method = c("pearson", "spea
   vars <- resolve_formula_pair(tf_formula_arg(substitute(formula), parent.frame()), tf_formula_arg(substitute(data), parent.frame()), substitute(y), missing(y), rhs_label = "x")
   y_nm <- vars$outcome
   x_nm <- vars$group
-  data_obj <- resolve_data_first_or_formula(formula, data)
+  data_obj <- eval_terms(vars$formula, resolve_data_first_or_formula(formula, data))
   df <- drop_missing(data_obj, c(x_nm, y_nm, covariates), na.rm = na.rm)
   warn_if_small_correlation_n(df, x_nm, y_nm)
   # The normality pre-test only drives the automatic choice; skip it when the method is given.

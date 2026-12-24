@@ -7,7 +7,8 @@ posthoc_groups <- function(data, outcome, group, recommendation, alpha = 0.05, m
   adj <- paste0(" (", p.adjust.method, "-adjusted)")
   switch(method,
     tukey = {
-      res <- stats::TukeyHSD(stats::aov(tf_formula(outcome, group), data = data))
+      res <- stats::TukeyHSD(stats::aov(y ~ g, data.frame(y = data[[outcome]], g = data[[group]])))
+      names(res) <- group
       # TukeyHSD rows follow combn() order and give "level j - level i": flip to group1 minus group2.
       tb <- res[[1]]; pp <- ph_pairs(g)
       ph_out("Tukey HSD", res, "Tukey", ph_table(pp$lv[pp$i], pp$lv[pp$j], -tb[, "diff"], NA, -tb[, "upr"],
@@ -183,7 +184,8 @@ testdunn <- function(formula, data, group = NULL, p.adjust.method = "BH", alpha 
   vars <- resolve_formula_pair(tf_formula_arg(substitute(formula), parent.frame()),
                                tf_formula_arg(substitute(data), parent.frame()),
                                substitute(group), missing(group))
-  df <- drop_missing(resolve_data_first_or_formula(formula, data), c(vars$outcome, vars$group), na.rm = na.rm)
+  df <- drop_missing(eval_terms(vars$formula, resolve_data_first_or_formula(formula, data)),
+                     c(vars$outcome, vars$group), na.rm = na.rm)
   out <- testgroups(tf_formula(vars$outcome, vars$group), df, alpha = alpha, posthoc = "dunn", plot = FALSE,
                     na.rm = na.rm, p.adjust.method = p.adjust.method, method = "kruskal")
   out$recommended <- list(test = "Kruskal-Wallis test",
