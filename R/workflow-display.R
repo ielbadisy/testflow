@@ -107,6 +107,11 @@ workflow_display <- list(
     title = "Equivalence / Non-Inferiority (TOST)",
     table = "one_sided", table_label = "One-sided tests"
   ),
+  bioequivalence = list(
+    title = "Average Bioequivalence (TOST)",
+    group_label = "Treatment",
+    table = "one_sided", table_label = "One-sided tests"
+  ),
   icc = list(
     title = "Intraclass Correlation",
     table = "icc_table", table_label = "ICC comparison"

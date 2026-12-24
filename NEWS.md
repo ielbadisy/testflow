@@ -1,3 +1,11 @@
+# testflow 1.4.5
+
+* New `testbioequivalence()`: average bioequivalence analysis for a 2x2 crossover or a parallel study, the
+  counterpart of `samplesizebioequivalence()` and `powerbioequivalence()`. It takes the outcome on its original scale
+  and gives the ratio of geometric means (test / reference) with its 90% CI against 0.80 to 1.25, both one-sided
+  tests, the period and sequence effects of a crossover, and the CV (`$cv`) for planning the next study. Checked
+  against `lm()`, `t.test()` and `PowerTOST`.
+
 # testflow 1.4.4
 
 * `testequivalence()`: a transformation in the formula, such as `log(auc) ~ arm`, is now applied. It was silently

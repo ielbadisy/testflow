@@ -412,6 +412,8 @@ correlation. The argument `method` fixes another test, and
 | Two numeric variables                       | `testcorrelation()`                    | Pearson, Spearman, Kendall                                                                                    |
 | Correlation matrix                          | `testcorrelationmatrix()`              | pairwise Pearson, Spearman, or Kendall correlations                                                           |
 | Outlier screening                           | `testoutliers()`                       | IQR rule, Mahalanobis distance                                                                                |
+| Equivalence or non-inferiority, two groups  | `testequivalence()`                    | TOST or one-sided test for means (Welch, Student) or proportions (Wald z)                                     |
+| Average bioequivalence                      | `testbioequivalence()`                 | TOST on the log scale, 2x2 crossover or parallel design                                                       |
 | Covariate balance                           | `testbalance()`                        | standardised mean differences before and after weighting (no test)                                            |
 | Treatment effect after a propensity score   | `testpropensity()`                     | weighting (ATE, ATT, overlap) with M-estimation SE, 1:1 matching with paired SE, stratification               |
 | Continuous outcome, multiple predictors     | `testlinearregression()`               | ordinary least squares, overall F-test                                                                        |
