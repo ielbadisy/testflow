@@ -20,7 +20,9 @@ testequivalence(
 )
 }
 \arguments{
-\item{formula}{A formula \code{outcome ~ group} with a two-level group.}
+\item{formula}{A formula \code{outcome ~ group} with a two-level group. Either
+side can be an expression, such as \code{log(auc) ~ arm}; the bounds are then
+on the scale of the transformed outcome.}
 
 \item{data}{A data frame.}
 

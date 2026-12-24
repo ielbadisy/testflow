@@ -42,3 +42,22 @@ test_that("testequivalence validates the margin", {
   expect_error(testequivalence(y ~ g, d, lower = 1, upper = -1), "smaller")
   expect_error(testequivalence(y ~ g, d, lower = -Inf, upper = Inf), "infinite")
 })
+
+test_that("transformations in the formula are applied", {
+  set.seed(1)
+  d <- data.frame(auc = exp(rnorm(80, 4, 0.25)), arm = rep(c("T", "R"), each = 40), z = rnorm(80))
+  d$lauc <- log(d$auc)
+  a <- testequivalence(log(auc) ~ arm, d, lower = log(0.8), upper = log(1.25))
+  b <- testequivalence(lauc ~ arm, d, lower = log(0.8), upper = log(1.25))
+  expect_equal(a$primary_test$p.value, b$primary_test$p.value)
+  expect_equal(a$primary_test$conf.low, b$primary_test$conf.low)
+  expect_equal(a$outcome, "log(auc)")
+  # group order and an event defined in the formula
+  s <- testequivalence(lauc ~ factor(arm, levels = c("T", "R")), d, lower = -1, upper = 1, plot = FALSE)
+  expect_equal(s$primary_test$estimate, -b$primary_test$estimate)
+  e <- testequivalence((z > 0) ~ arm, d, lower = -0.5, upper = 0.5, plot = FALSE)
+  expect_equal(e$primary_test$estimate, with(d, mean(z[arm == "R"] > 0) - mean(z[arm == "T"] > 0)))
+  k <- 2; expect_equal(testequivalence(I(lauc * k) ~ arm, d, -1, 1, plot = FALSE)$primary_test$estimate,
+                       2 * b$primary_test$estimate)
+  expect_error(testequivalence(log(nope) ~ arm, d, -1, 1), "nope")
+})
