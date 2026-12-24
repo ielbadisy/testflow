@@ -5,7 +5,9 @@
 #' proportions (Wald z). Setting one bound to `-Inf` or `Inf` gives a
 #' one-sided non-inferiority (or non-superiority) test.
 #'
-#' @param formula A formula `outcome ~ group` with a two-level group.
+#' @param formula A formula `outcome ~ group` with a two-level group. Either
+#'   side can be an expression, such as `log(auc) ~ arm`; the bounds are then
+#'   on the scale of the transformed outcome.
 #' @param data A data frame.
 #' @param lower,upper Equivalence bounds on the difference scale
 #'   (mean difference, or risk difference for proportions). The difference
@@ -71,8 +73,8 @@ testequivalence <- function(formula, data, lower, upper, type = c("auto", "means
     stop("`lower` must be a number smaller than `upper`.", call. = FALSE)
   }
   if (is.infinite(lower) && is.infinite(upper)) stop("At most one bound can be infinite.", call. = FALSE)
-  outcome_nm <- all.vars(formula[[2]])[1]
-  group_nm <- all.vars(formula[[3]])[1]
+  outcome_nm <- term_name(formula[[2]]); group_nm <- term_name(formula[[3]])
+  data <- eval_terms(formula, data)
   df <- drop_missing(data, c(outcome_nm, group_nm), na.rm = na.rm)
   df[[group_nm]] <- as.factor(df[[group_nm]])
   assert_two_groups(df, group_nm)

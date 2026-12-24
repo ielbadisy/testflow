@@ -1,3 +1,9 @@
+# testflow 1.4.4
+
+* `testequivalence()`: a transformation in the formula, such as `log(auc) ~ arm`, is now applied. It was silently
+  ignored and the raw outcome was tested, so earlier results from such a call are wrong. Calls with plain column
+  names are unchanged.
+
 # testflow 1.4.3
 
 * New `testpropensity()`: tests a treatment effect after a propensity score, by weighting (ATE, ATT or overlap

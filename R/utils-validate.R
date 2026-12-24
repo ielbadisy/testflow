@@ -163,6 +163,14 @@ formula_lhs_rhs <- function(expr, rhs_n = 1) {
   list(lhs = lhs, rhs = rhs)
 }
 
+# A formula side that is a call, such as log(y), is evaluated and stored under its own text,
+# so the test runs on the transformed values and the output shows the transformation.
+term_name <- function(e) if (is.name(e)) as.character(e) else deparse1(e)
+eval_terms <- function(formula, data) {
+  for (e in as.list(formula)[-1]) if (is.call(e)) data[[term_name(e)]] <- eval(e, data, environment(formula))
+  data
+}
+
 capture_pair <- function(outcome, group, rhs_label = "group") {
   expr <- substitute(outcome, parent.frame())
   if (inherits(expr, "formula")) {
