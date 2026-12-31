@@ -1,3 +1,27 @@
+# testflow 1.4.7
+
+* The 34 underscore names of the CRAN release 1.0.5 (`test_two_groups()`, `sample_size()`, `report_test()`, ...)
+  work again, with a deprecation warning that gives the new name. They were removed in 1.2.1, before any CRAN release
+  had announced the change. They will be removed after one CRAN release.
+* `sample_size_adjust_dropout()` and `sample_size_cluster_adjust()` still return plain numbers; the new names
+  return a planning object.
+
+## Coming from 1.0.5: results that can differ
+
+The old names use the defaults of the new functions, so the same call can run another test:
+
+| Function | Default in 1.0.5 | Default now | To get the old behaviour |
+|---|---|---|---|
+| `testtwogroups()`, `testgroups()` | chosen from the data | Welch | `method = "auto"` |
+| `testonesample()`, `testpaired()` | chosen from the data | t test | `method = "auto"` |
+| `testrepeated()`, `testrepeatedlong()` | chosen from the data | repeated-measures ANOVA | `method = "auto"` |
+| `testcorrelation()` | chosen from the data | Pearson | `method = "auto"` |
+| `testcorrelationmatrix()` | Spearman | Pearson | `method = "spearman"` |
+| `testroc()` | Hanley-McNeil standard error | DeLong standard error | `method = "hanley"` |
+
+`samplesizesurvival()` without `survival_a` gives the number of events only (`n_total` is `NA`).
+`samplesizebioequivalence()` rounds a crossover total up to an even number (for example 38 instead of 37).
+
 # testflow 1.4.6
 
 * Transformations in a formula, such as `log(y) ~ g` or `y ~ factor(g, levels = c("b", "a"))`, are now applied by
